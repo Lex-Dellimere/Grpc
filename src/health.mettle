@@ -1,10 +1,5 @@
-// The standard health service, grpc.health.v1.Health
-// (doc/health-checking.md): Check, Watch and List.
-//
-// The empty service name "" stands for the whole server and starts as
-// SERVING. Watch streams the current status at once and then every change
-// until the client cancels; a service not (yet) known reads as
-// SERVICE_UNKNOWN there, and as NOT_FOUND in Check.
+// The standard health service, grpc.health.v1.Health (doc/health-checking.md).
+
 import "std/mem";
 import "codec/core/list";
 import "grpc/status";
@@ -122,8 +117,6 @@ export fn grpc_health_init(h: GrpcHealth*) {
   grpc_health_set(h, "", GRPC_HEALTH_SERVING);
 }
 
-// Sets a service's status and tells its watchers. After grpc_health_shutdown
-// it does nothing.
 export fn grpc_health_set(h: GrpcHealth*, service: string, status: int32) {
   if (h->shut) { return; }
   var i: int64 = find(h, service);
@@ -145,8 +138,6 @@ export fn grpc_health_set(h: GrpcHealth*, service: string, status: int32) {
   }
 }
 
-// Marks every service NOT_SERVING and ignores later updates, for a server
-// that is about to stop.
 export fn grpc_health_shutdown(h: GrpcHealth*) {
   for i in 0..h->names.len { grpc_health_set(h, h->names.data[i], GRPC_HEALTH_NOT_SERVING); }
   h->shut = true;
@@ -157,7 +148,6 @@ export fn grpc_health_register(h: GrpcHealth*, s: GrpcServer*) {
   GrpcPbHealth_register(s, &h->handlers);
 }
 
-// Ends the open Watch calls and frees the table.
 export fn grpc_health_free(h: GrpcHealth*) {
   while (h->watchers.len > 0) {
     var c: GrpcCall* = h->watchers.data[0].call;

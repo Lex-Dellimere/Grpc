@@ -1,19 +1,14 @@
-// Custom metadata: the key-value pairs a call sends and receives as
-// HTTP/2 headers and trailers (doc/PROTOCOL-HTTP2.md, "Custom-Metadata").
-//
-// Keys are lowercase [0-9a-z_.-]. A key ending in "-bin" holds any bytes,
-// which travel base64-encoded; the API here always holds the raw bytes.
-// Other values are printable ASCII (0x20..0x7E). Every string added is
-// copied into the arena the list was made with.
+// Custom metadata.
+
 import "std/mem";
 import "grpc/arena";
 import "std/hpack";
 
 export const GRPC_MD_OK = 0;
-export const GRPC_MD_E_KEY = -1;       // empty key or a byte outside [0-9a-z_.-]
-export const GRPC_MD_E_VALUE = -2;     // a non-binary value with a byte outside 0x20..0x7E
-export const GRPC_MD_E_RESERVED = -3;  // a key the library owns (grpc-*, pseudo-headers...)
-export const GRPC_MD_E_BASE64 = -4;    // a -bin value that is not base64
+export const GRPC_MD_E_KEY = -1;
+export const GRPC_MD_E_VALUE = -2;
+export const GRPC_MD_E_RESERVED = -3;
+export const GRPC_MD_E_BASE64 = -4;
 
 export struct GrpcMdEntry {
   key: string;
@@ -47,7 +42,6 @@ fn key_byte_ok(c: uint8) -> bool {
   return (c >= 48 && c <= 57) || (c >= 97 && c <= 122) || c == 95 || c == 46 || c == 45;
 }
 
-// True if key (any case) is a valid metadata key.
 export fn grpc_md_key_valid(key: string) -> bool {
   if (key.length == 0) { return false; }
   for i in 0..(int64)key.length {
@@ -56,7 +50,6 @@ export fn grpc_md_key_valid(key: string) -> bool {
   return true;
 }
 
-// True if v may be sent as a non-binary value.
 export fn grpc_md_value_valid(v: string) -> bool {
   for i in 0..(int64)v.length {
     var c: uint8 = v.chars[i];
@@ -94,8 +87,6 @@ export fn grpc_md_is_bin(key: string) -> bool {
   return ends_with(key, "-bin");
 }
 
-// Keys the library writes itself and an application may not set: all
-// grpc-* keys, pseudo-headers, and the HTTP/2 headers gRPC defines.
 export fn grpc_md_is_reserved(key: string) -> bool {
   if (key.length > 0 && key.chars[0] == 58) { return true; }
   if (starts_with(key, "grpc-")) { return true; }
@@ -133,8 +124,6 @@ fn push(md: GrpcMetadata*, key: string, value: string) {
   md->count = md->count + 1;
 }
 
-// Adds a pair without the reserved-key check; the library uses it for the
-// headers it reads off the wire.
 fn add_any(md: GrpcMetadata*, key: string, value: string) -> int32 {
   if (!grpc_md_key_valid(key)) { return GRPC_MD_E_KEY; }
   if (!grpc_md_is_bin(key) && !grpc_md_value_valid(value)) { return GRPC_MD_E_VALUE; }
@@ -142,13 +131,11 @@ fn add_any(md: GrpcMetadata*, key: string, value: string) -> int32 {
   return GRPC_MD_OK;
 }
 
-// Adds a pair. For a -bin key, value is the raw bytes. Keys may repeat.
 export fn grpc_md_add(md: GrpcMetadata*, key: string, value: string) -> int32 {
   if (grpc_md_is_reserved(key)) { return GRPC_MD_E_RESERVED; }
   return add_any(md, key, value);
 }
 
-// The first value for key, or false.
 export fn grpc_md_get(md: GrpcMetadata*, key: string, out: string*) -> bool {
   for i in 0..md->count {
     if (eq_nocase(md->items[i].key, key)) {
@@ -159,7 +146,6 @@ export fn grpc_md_get(md: GrpcMetadata*, key: string, out: string*) -> bool {
   return false;
 }
 
-// How many values key has.
 export fn grpc_md_count(md: GrpcMetadata*, key: string) -> int64 {
   var n: int64 = 0;
   for i in 0..md->count {
@@ -168,7 +154,6 @@ export fn grpc_md_count(md: GrpcMetadata*, key: string) -> int64 {
   return n;
 }
 
-// The k-th value (0-based) for key, or false.
 export fn grpc_md_get_nth(md: GrpcMetadata*, key: string, k: int64, out: string*) -> bool {
   var n: int64 = 0;
   for i in 0..md->count {
@@ -183,7 +168,6 @@ export fn grpc_md_get_nth(md: GrpcMetadata*, key: string, k: int64, out: string*
   return false;
 }
 
-// Removes every value for key; returns how many went.
 export fn grpc_md_remove(md: GrpcMetadata*, key: string) -> int64 {
   var w: int64 = 0;
   for i in 0..md->count {
@@ -197,30 +181,24 @@ export fn grpc_md_remove(md: GrpcMetadata*, key: string) -> int64 {
   return gone;
 }
 
-// Replaces every value for key with one value.
 export fn grpc_md_set(md: GrpcMetadata*, key: string, value: string) -> int32 {
   if (grpc_md_is_reserved(key)) { return GRPC_MD_E_RESERVED; }
   grpc_md_remove(md, key);
   return add_any(md, key, value);
 }
 
-// Copies every pair of src onto the end of dst.
 export fn grpc_md_append(dst: GrpcMetadata*, src: GrpcMetadata*) {
   for i in 0..src->count {
     push(dst, copy_in(dst->arena, src->items[i].key, false), copy_in(dst->arena, src->items[i].value, false));
   }
 }
 
-// ---- base64 (RFC 4648), padded or not ---------------------------------------
-
 const B64: string = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-// Length of the unpadded base64 form of n bytes.
 export fn grpc_b64_len(n: int64) -> int64 {
   return (n / 3) * 4 + (n % 3 * 4 + 2) / 3;
 }
 
-// Writes unpadded base64 of src (as gRPC senders should); returns bytes written.
 export fn grpc_b64_encode(src: uint8*, n: int64, out: uint8*) -> int64 {
   var o: int64 = 0;
   var i: int64 = 0;
@@ -258,8 +236,6 @@ fn b64val(c: uint8) -> int32 {
   return -1;
 }
 
-// Decodes base64, padded or not, into out (at most n * 3 / 4 + 2 bytes).
-// Returns the bytes written, or -1 if it is not base64.
 export fn grpc_b64_decode(src: uint8*, n: int64, out: uint8*) -> int64 {
   // Drop up to two '=' of padding; the length must then be a valid unpadded one.
   var len: int64 = n;
@@ -284,9 +260,6 @@ export fn grpc_b64_decode(src: uint8*, n: int64, out: uint8*) -> int64 {
   return o;
 }
 
-// ---- wire form ----------------------------------------------------------------
-
-// A growing list of header fields in an arena, ready for hpack_encode_block.
 export struct GrpcHeaderList {
   items: HpackHeader*;
   count: int64;
@@ -301,7 +274,6 @@ export fn grpc_hl_init(h: GrpcHeaderList*, arena: GrpcArena*) {
   h->arena = arena;
 }
 
-// Adds a field; name and value are used as given (not copied).
 export fn grpc_hl_add(h: GrpcHeaderList*, name: string, value: string) {
   if (h->count == h->cap) {
     var ncap: int64 = h->cap * 2;
@@ -319,7 +291,6 @@ export fn grpc_hl_add(h: GrpcHeaderList*, name: string, value: string) {
   h->count = h->count + 1;
 }
 
-// Appends md to a header list, base64-encoding -bin values.
 export fn grpc_md_to_headers(md: GrpcMetadata*, h: GrpcHeaderList*) {
   for i in 0..md->count {
     var e: GrpcMdEntry = md->items[i];
@@ -339,10 +310,6 @@ export fn grpc_md_to_headers(md: GrpcMetadata*, h: GrpcHeaderList*) {
   }
 }
 
-// Adds a header field read off the wire. Reserved and pseudo-headers are
-// skipped (the call layer reads those itself) and 0 is returned. A -bin
-// value may hold several base64 values joined by commas; each becomes its
-// own entry.
 export fn grpc_md_add_wire(md: GrpcMetadata*, name: string, value: string) -> int32 {
   if (grpc_md_is_reserved(name)) { return GRPC_MD_OK; }
   if (!grpc_md_key_valid(name)) { return GRPC_MD_E_KEY; }
@@ -357,7 +324,6 @@ export fn grpc_md_add_wire(md: GrpcMetadata*, name: string, value: string) -> in
   var i: int64 = 0;
   while (i <= n) {
     if (i == n || value.chars[i] == 44) {
-      // Trim spaces around each part.
       var a: int64 = start;
       var b: int64 = i;
       while (a < b && value.chars[a] == 32) { a = a + 1; }

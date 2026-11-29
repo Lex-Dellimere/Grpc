@@ -1,8 +1,5 @@
-// Rich errors: a google.rpc.Status with typed details (ErrorInfo,
-// RetryInfo, BadRequest... from google/rpc/error_details.proto) carried in
-// the grpc-status-details-bin trailer. This is the error model of
-// https://cloud.google.com/apis/design/errors, which grpc-go, grpc-java
-// and tonic all read.
+// Rich errors.
+
 import "std/mem";
 import "codec/core/list";
 import "codec/core/rev";
@@ -21,15 +18,12 @@ fn own(s: string) -> string {
   return r;
 }
 
-// Fills an Any with a serialized message of the given full type name
-// ("google.rpc.ErrorInfo"). The strings are used as given, not copied.
 export fn grpc_any_pack(a: GrpcPbAny*, type_name: string, bytes: string) {
   GrpcPbAny_init(a);
   a->type_url = "type.googleapis.com/" + type_name;
   a->value = bytes;
 }
 
-// True if the Any holds the given full type name.
 export fn grpc_any_is(a: GrpcPbAny*, type_name: string) -> bool {
   var u: string = a->type_url;
   if (u.length < type_name.length + 1) { return false; }
@@ -41,8 +35,6 @@ export fn grpc_any_is(a: GrpcPbAny*, type_name: string) -> bool {
   return true;
 }
 
-// A status whose details hold a google.rpc.Status with the given details.
-// The returned status owns its message and details: grpc_status_free.
 export fn grpc_status_rich(code: int32, message: string, details: GrpcPbAny*, n: int64) -> GrpcStatus {
   var pb: GrpcPbStatus;
   GrpcPbStatus_init(&pb);
@@ -60,10 +52,8 @@ export fn grpc_status_rich(code: int32, message: string, details: GrpcPbAny*, n:
   return st;
 }
 
-// Decodes the google.rpc.Status in st->details into out (init'd by the
-// caller; free with GrpcPbStatus_free). False if there are none, they do
-// not decode, or their code disagrees with the call's status (the spec
-// says to ignore them then).
+// False if there are none, they do not decode, or their code disagrees with the call's
+// status (the spec says to ignore them then).
 export fn grpc_status_details(st: GrpcStatus*, out: GrpcPbStatus*) -> bool {
   if (st->details.length == 0) { return false; }
   if (GrpcPbStatus_decode(out, st->details) != CODEC_OK) { return false; }

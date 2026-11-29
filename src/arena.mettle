@@ -1,5 +1,5 @@
-// A small bump allocator on malloc. Calls and connections make and drop
-// many short-lived arenas, and malloc-backed blocks keep that cheap.
+// A small bump allocator on malloc.
+
 import "std/mem";
 
 struct GrpcArenaBlock {
@@ -10,7 +10,7 @@ struct GrpcArenaBlock {
 export struct GrpcArena {
   first: GrpcArenaBlock*;
   cur: GrpcArenaBlock*;
-  pos: int64;              // next free byte in cur, from the block start
+  pos: int64;
 }
 
 const HEADER: int64 = 16;
@@ -32,11 +32,9 @@ export fn grpc_arena_new() -> GrpcArena* {
   return a;
 }
 
-// n bytes, 8-byte aligned, valid until reset or free.
 export fn grpc_arena_alloc(a: GrpcArena*, n: int64) -> rawptr {
   var need: int64 = (n + 7) & -8;
   if (a->pos + need > a->cur->size) {
-    // Reuse the next block if a reset kept it, else make one.
     var nb: GrpcArenaBlock* = a->cur->next;
     if (nb == 0 || nb->size < need + HEADER) {
       var size: int64 = BLOCK;
@@ -61,7 +59,6 @@ export fn grpc_arena_alloc_zeroed(a: GrpcArena*, n: int64) -> rawptr {
   return p;
 }
 
-// Forgets everything allocated; keeps the first block for reuse.
 export fn grpc_arena_reset(a: GrpcArena*) {
   var b: GrpcArenaBlock* = a->first->next;
   while (b != 0) {

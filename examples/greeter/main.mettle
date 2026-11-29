@@ -1,6 +1,5 @@
-// The greeter: a server and a client in one process, joined by the
-// in-memory transport. With std/http2 the same code runs over TCP; only
-// the transport changes.
+// The greeter.
+
 import "std/io";
 import "std/mem";
 import "grpc/grpc";
@@ -23,7 +22,6 @@ fn say_hello_stream(u: rawptr, c: GrpcCall*, req: HelloRequest*) -> GrpcStatus {
   return grpc_status(GRPC_OK, "");
 }
 
-// The client end runs the server whenever it waits (one thread).
 fn run_server(u: rawptr) {
   grpc_server_conn_poll((GrpcServerConn*)u);
 }

@@ -1,8 +1,5 @@
-// Loopback benchmark, the same workloads as grpc-go's benchmain with one
-// call at a time: unary with 1-byte messages, and streaming ping-pong with
-// 1 KiB messages. Prints latency percentiles and calls per second.
-//
-//   mbuild bench            (builds in release and runs)
+// Loopback benchmark, the same workloads as grpc-go's benchmain with one call at a time.
+
 import "std/io";
 import "std/mem";
 import "std/core";
@@ -33,7 +30,6 @@ fn server_main(arg: cstring) -> uint32 {
 }
 
 fn sort(a: int64*, n: int64) {
-  // Shell sort: plenty for a few hundred thousand samples.
   var gap: int64 = n / 2;
   while (gap > 0) {
     for i in gap..n {
@@ -95,7 +91,6 @@ fn main() -> int32 {
   var lat: int64* = (int64*)malloc(max * 8);
   var run_ns: int64 = 5000000000;
 
-  // Unary, 1-byte request and response.
   var one: uint8[1];
   one[0] = 7;
   var req: GrpcBytes;
@@ -123,7 +118,6 @@ fn main() -> int32 {
   }
   report("unary 1 B", lat, n, grpc_now_ns() - start);
 
-  // Streaming ping-pong, 1 KiB each way.
   var kb: uint8* = (uint8*)calloc(1, 1024);
   var msg: GrpcBytes;
   msg.data = kb;

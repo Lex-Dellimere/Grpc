@@ -1,5 +1,5 @@
-// The health and reflection services, called through their generated
-// client stubs over the in-memory transport.
+// The health and reflection services.
+
 import "grpc/grpc";
 import "grpc/gen/grpc/health/v1/health_pb";
 import "grpc/gen/grpc/health/v1/health_grpc";
@@ -58,13 +58,11 @@ fn main() -> int32 {
   grpc_channel_init(&ch, grpc_mem_transport(&pipe.client), &copts);
   var o: GrpcCallOptions = grpc_call_options();
 
-  // Health: Check.
   t_eq("server serving", check(&ch, ""), GRPC_HEALTH_SERVING);
   t_eq("unknown", check(&ch, "test.echo.Echo"), -GRPC_NOT_FOUND);
   grpc_health_set(&health, "test.echo.Echo", GRPC_HEALTH_NOT_SERVING);
   t_eq("set", check(&ch, "test.echo.Echo"), GRPC_HEALTH_NOT_SERVING);
 
-  // Health: Watch sees the current status, then changes.
   var wreq: GrpcPbHealthCheckRequest;
   GrpcPbHealthCheckRequest_init(&wreq);
   wreq.service = "test.echo.Echo";
@@ -83,7 +81,6 @@ fn main() -> int32 {
   grpc_server_conn_poll(&sc);
   t_eq("watcher dropped", health.watchers.len, 0);
 
-  // Health: List.
   var lreq: GrpcPbHealthListRequest;
   GrpcPbHealthListRequest_init(&lreq);
   var lresp: GrpcPbHealthListResponse;
@@ -93,7 +90,6 @@ fn main() -> int32 {
   t_eq("list size", lresp.statuses.len, 3);
   free(buf.data);
 
-  // Reflection on v1 and on v1alpha.
   for pass in 0..2 {
     var rc: GrpcCall* = (GrpcCall*)0;
     if (pass == 0) {

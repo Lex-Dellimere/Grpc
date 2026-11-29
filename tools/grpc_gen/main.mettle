@@ -1,11 +1,5 @@
-// grpc_gen: compiles .proto files to Mettle: the messages (through Codec's
-// generator, as codec_protoc does) and, for files with services, gRPC
-// client and server stubs.
-//
-//   grpc_gen [-I DIR]... [--out DIR] [--prefix NAME] [--no-pb] FILE.proto...
-//
-// For a/b.proto it writes OUT/a/b_pb.mettle (messages, unless --no-pb) and
-// OUT/a/b_grpc.mettle (stubs). docs/codegen.md describes the stubs.
+// grpc_gen: compiles .proto files to Mettle.
+
 import "std/io";
 import "std/mem";
 import "std/file";
@@ -71,8 +65,6 @@ fn up(path: string) -> string {
   return r;
 }
 
-// ---- output ---------------------------------------------------------------------------
-
 struct Out {
   text: string;
 }
@@ -80,8 +72,6 @@ struct Out {
 fn ln(o: Out*, s: string) {
   o->text = o->text + s + "\n";
 }
-
-// ---- file descriptors for reflection ----------------------------------------------------
 
 fn dotted(full: string) -> string {
   return "." + full;
@@ -142,7 +132,6 @@ fn build_enum(e: CodecPbcEnum*) -> GrpcPbEnumDescriptorProto {
   return d;
 }
 
-// True if full is parent + "." + name.
 fn child_of(full: string, parent: string, name: string) -> bool {
   return full == parent + "." + name;
 }
@@ -163,7 +152,6 @@ fn build_message(set: CodecPbcSet*, mi: int32) -> GrpcPbDescriptorProto {
     od.name = m->oneofs.data[i].name;
     codec_list_push(&d.oneof_decl, od);
     if (m->oneofs.data[i].synthetic) {
-      // proto3 optional: mark the field.
       for k in 0..d.field.len {
         if (d.field.data[k].has_oneof_index && d.field.data[k].oneof_index == (int32)i) {
           d.field.data[k].has_proto3_optional = true;
@@ -196,7 +184,6 @@ fn top_name(pkg: string, name: string) -> string {
   return pkg + "." + name;
 }
 
-// The serialized FileDescriptorProto of file fi, base64 (unpadded).
 fn file_descriptor_b64(set: CodecPbcSet*, fi: int32) -> string {
   var f: CodecPbcFile* = &set->files.data[fi];
   var d: GrpcPbFileDescriptorProto;
@@ -254,7 +241,6 @@ fn file_descriptor_b64(set: CodecPbcSet*, fi: int32) -> string {
   return r;
 }
 
-// Every file fi depends on, itself included, each once.
 fn closure(set: CodecPbcSet*, fi: int32, seen: bool*) {
   if (seen[fi]) { return; }
   seen[fi] = true;
@@ -265,8 +251,6 @@ fn closure(set: CodecPbcSet*, fi: int32, seen: bool*) {
     }
   }
 }
-
-// ---- stubs ---------------------------------------------------------------------------
 
 fn gen_grpc(set: CodecPbcSet*, fi: int32) -> string {
   var o: Out;
@@ -281,7 +265,6 @@ fn gen_grpc(set: CodecPbcSet*, fi: int32) -> string {
   ln(&o, "import \"grpc/call\";");
   ln(&o, "import \"grpc/client\";");
   ln(&o, "import \"grpc/server\";");
-  // The message files of every type the services use.
   var nf: int64 = set->files.len;
   var need: bool* = (bool*)calloc(nf, 1);
   need[fi] = true;
@@ -298,7 +281,6 @@ fn gen_grpc(set: CodecPbcSet*, fi: int32) -> string {
   }
   free(need);
 
-  // Descriptors for reflection: this file and all it depends on.
   var seen: bool* = (bool*)calloc(nf, 1);
   closure(set, fi, seen);
   var ndesc: int64 = 0;
@@ -341,7 +323,6 @@ fn gen_service(set: CodecPbcSet*, s: CodecPbcService*, o: Out*, ndesc: int64) {
   ln(o, "  return {ndesc};");
   ln(o, "}");
 
-  // Handlers.
   ln(o, "");
   ln(o, "// Server side: fill in the methods you serve (0 answers UNIMPLEMENTED),");
   ln(o, "// then {S}_register. Return GRPC_PENDING to finish the call yourself later.");
@@ -415,9 +396,7 @@ fn gen_method(set: CodecPbcSet*, s: CodecPbcService*, md: CodecPbcMethod*, o: Ou
   var kinds: string[4] = ["unary", "server streaming", "client streaming", "bidirectional streaming"];
   ln(o, "");
   ln(o, "// ---- rpc {M}({I}) returns ({O}), {kinds[k]} ----");
-  // {base}_PATH comes with the message file (Codec's generator).
 
-  // Client.
   ln(o, "");
   ln(o, "fn {base}_put(c: GrpcCall*, req: {I}*) -> int32 {{");
   ln(o, "  var w: CodecRev;");
@@ -499,7 +478,6 @@ fn gen_method(set: CodecPbcSet*, s: CodecPbcService*, md: CodecPbcMethod*, o: Ou
     }
   }
 
-  // Server.
   ln(o, "");
   ln(o, "// Server: sends one response on c.");
   ln(o, "export fn {base}_reply(c: GrpcCall*, resp: {O}*) -> int32 {{");

@@ -1,13 +1,11 @@
-// The service config: parsing and validation, lookup order, durations,
-// retry backoff, the throttle, and pushback.
-// JSON in this file is written with ' for " (see q) to keep it readable.
+// The service config.
+
 import "grpc/svcconfig";
 import "grpc/status";
 import "grpc/json";
 import "tutil";
 import "grpc/arena";
 
-// Turns every ' into ".
 fn q(a: GrpcArena*, s: string) -> string {
   var p: uint8* = (uint8*)grpc_arena_alloc(a, (int64)s.length + 1);
   for i in 0..(int64)s.length {
@@ -25,7 +23,6 @@ fn parse(a: GrpcArena*, text: string, c: GrpcServiceConfig*) -> string {
   return grpc_svc_config_parse(a, q(a, text), c);
 }
 
-// A config with one method, wrapped around the given methodConfig body.
 fn one(a: GrpcArena*, body: string) -> string {
   var c: GrpcServiceConfig;
   return parse(a, "{{'methodConfig': [{{'name': [{{'service': 's'}], " + body + "}]}", &c);
@@ -66,7 +63,6 @@ fn main() -> int32 {
   var a: GrpcArena* = grpc_arena_new();
   var c: GrpcServiceConfig;
 
-  // ---- a full config ----
   t_str("full parses", parse(a, FULL, &c), "");
   t_eq("nmethods", c.nmethods, 4);
   t_str("lb", c.lb_policy, "round_robin");
@@ -116,7 +112,6 @@ fn main() -> int32 {
   t_ok("m3 multiplier", m3->retry.multiplier == 1.5);
   t_eq("m3 attempts", m3->retry.max_attempts, 2);
 
-  // ---- lookup order ----
   t_ok("find exact", grpc_svc_config_find(&c, "/pkg.Echo/Say") == m0);
   t_ok("find service", grpc_svc_config_find(&c, "/pkg.Echo/Other") == m1);
   t_ok("find service, empty method", grpc_svc_config_find(&c, "/pkg.Echo/") == m1);
@@ -132,13 +127,11 @@ fn main() -> int32 {
   t_ok("path slash", grpc_svc_config_find(&c, "/") == m2);
   t_ok("path double slash", grpc_svc_config_find(&c, "//") == m2);
 
-  // Order in the file does not matter: exact beats service beats default.
   var c2: GrpcServiceConfig;
   t_str("order parses", parse(a, "{{'methodConfig': [{{'name': [{{}], 'timeout': '1s'}, {{'name': [{{'service': 'a.B'}], 'timeout': '2s'}, {{'name': [{{'service': 'a.B', 'method': 'm'}], 'timeout': '3s'}]}", &c2), "");
   t_eq("order exact", grpc_svc_config_find(&c2, "/a.B/m")->timeout_ns, 3000000000);
   t_eq("order service", grpc_svc_config_find(&c2, "/a.B/n")->timeout_ns, 2000000000);
   t_eq("order default", grpc_svc_config_find(&c2, "/a.C/m")->timeout_ns, 1000000000);
-  // No default entry: nothing matches an unlisted method.
   t_str("no default parses", parse(a, "{{'methodConfig': [{{'name': [{{'service': 'a.B'}], 'timeout': '2s'}]}", &c2), "");
   t_ok("no default none", grpc_svc_config_find(&c2, "/a.C/m") == 0);
   t_ok("no default service", grpc_svc_config_find(&c2, "/a.B/m") != 0);
@@ -150,7 +143,6 @@ fn main() -> int32 {
   t_str("empty methodConfig", parse(a, "{{'methodConfig': []}", &c2), "");
   t_ok("empty methodConfig find", grpc_svc_config_find(&c2, "/a.B/m") == 0);
 
-  // ---- load balancing and throttle settings ----
   t_str("legacy lb", parse(a, "{{'loadBalancingPolicy': 'ROUND_ROBIN'}", &c2), "");
   t_str("legacy lb lowered", c2.lb_policy, "round_robin");
   t_str("lb config wins", parse(a, "{{'loadBalancingPolicy': 'pick_first', 'loadBalancingConfig': [{{'grpclb': {{'childPolicy': []}}]}", &c2), "");
@@ -183,7 +175,6 @@ fn main() -> int32 {
   rejects(a, "throttle ratio under 0.001", "{{'retryThrottling': {{'maxTokens': 10, 'tokenRatio': 0.0004}}");
   rejects(a, "throttle not object", "{{'retryThrottling': 3}");
 
-  // ---- structure ----
   rejects(a, "bad json", "{{");
   rejects(a, "json trailing", "{{} x");
   rejects(a, "top level array", "[]");
@@ -208,7 +199,6 @@ fn main() -> int32 {
   t_str("different methods ok", parse(a, "{{'methodConfig': [{{'name': [{{'service': 'a', 'method': 'm'}]}, {{'name': [{{'service': 'a', 'method': 'n'}, {{'service': 'a'}, {{}]}]}", &c3), "");
   t_eq("different methods count", c3.nmethods, 2);
 
-  // ---- method fields ----
   accepts_one(a, "wfr true", "'waitForReady': true");
   rejects_one(a, "wfr string", "'waitForReady': 'true'");
   rejects_one(a, "wfr number", "'waitForReady': 1");
@@ -232,7 +222,6 @@ fn main() -> int32 {
   t_eq("limit number", c4.methods[0].max_request_bytes, 4194304);
   t_eq("limit string", c4.methods[0].max_response_bytes, 9223372036854775807);
 
-  // ---- retry policy ----
   var retry_ok: string = "'retryPolicy': {{'maxAttempts': 3, 'initialBackoff': '1s', 'maxBackoff': '5s', 'backoffMultiplier': 2, 'retryableStatusCodes': ['UNAVAILABLE']}";
   accepts_one(a, "retry ok", retry_ok);
   var rp: string = "'retryPolicy': {{";
@@ -278,7 +267,6 @@ fn main() -> int32 {
   t_eq("tiny max backoff", c5.methods[0].retry.max_backoff_ns, 2);
   t_eq("mixed case codes", (int64)c5.methods[0].retry.codes, (int64)mask(GRPC_CANCELLED, GRPC_DATA_LOSS, -1));
 
-  // ---- hedging policy ----
   accepts_one(a, "hedging ok", "'hedgingPolicy': {{'maxAttempts': 2}");
   accepts_one(a, "hedging full", "'hedgingPolicy': {{'maxAttempts': 3, 'hedgingDelay': '0.5s', 'nonFatalStatusCodes': []}");
   rejects_one(a, "hedging attempts 1", "'hedgingPolicy': {{'maxAttempts': 1}");
@@ -297,12 +285,10 @@ fn main() -> int32 {
   t_eq("hedging default codes", (int64)c6.methods[0].hedging.non_fatal, 0);
   t_eq("hedging attempts", c6.methods[0].hedging.max_attempts, 2);
 
-  // An error names where it is.
   var ce: GrpcServiceConfig;
   var emsg: string = parse(a, "{{'methodConfig': [{{'name': [{{'service': 'a'}]}, {{'name': [{{'service': 'a'}]}]}", &ce);
   t_str("error names config", emsg, "methodConfig[1]: name appears more than once");
 
-  // ---- durations ----
   t_eq("dur 1s", grpc_duration_parse("1s"), 1000000000);
   t_eq("dur 0s", grpc_duration_parse("0s"), 0);
   t_eq("dur 0.5s", grpc_duration_parse("0.5s"), 500000000);
@@ -338,7 +324,6 @@ fn main() -> int32 {
   t_eq("dur letters", grpc_duration_parse("abcs"), -1);
   t_eq("dur huge digits", grpc_duration_parse("99999999999999999999999999s"), -1);
 
-  // ---- retry backoff ----
   var p: GrpcRetryPolicy;
   p.max_attempts = 5;
   p.initial_backoff_ns = 100000000;
@@ -375,7 +360,6 @@ fn main() -> int32 {
   p.initial_backoff_ns = 0;
   t_eq("backoff zero initial", grpc_retry_backoff_ns(&p, 3, 0.5), 0);
 
-  // ---- throttle ----
   var t: GrpcRetryThrottle;
   grpc_throttle_init(&t, 10.0, 0.1);
   t_ok("throttle starts full", t.tokens == 10.0 && grpc_throttle_allows(&t));
@@ -408,12 +392,10 @@ fn main() -> int32 {
   grpc_throttle_failure(&t);
   grpc_throttle_success(&t);
   t_ok("5 failures then a success: allowed", grpc_throttle_allows(&t));
-  // From a parsed config.
   var tc: GrpcRetryThrottle;
   grpc_throttle_init(&tc, c.max_tokens, c.token_ratio);
   t_ok("from config", tc.tokens == 10.0 && tc.ratio == 0.1);
 
-  // ---- pushback ----
   t_eq("pushback 0", grpc_pushback_parse("0"), 0);
   t_eq("pushback 1", grpc_pushback_parse("1"), 1000000);
   t_eq("pushback 250", grpc_pushback_parse("250"), 250000000);

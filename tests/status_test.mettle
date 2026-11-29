@@ -1,4 +1,5 @@
 // Status codes, names and grpc-message percent-encoding.
+
 import "grpc/status";
 import "tutil";
 import "grpc/arena";
@@ -27,7 +28,6 @@ fn main() -> int32 {
   t_str("dec lower hex", grpc_message_decode_in(a, "%c3%a9"), grpc_message_decode_in(a, "%C3%A9"));
   t_str("dec bad kept", grpc_message_decode_in(a, "%zz%4"), "%zz%4");
   t_str("dec tail", grpc_message_decode_in(a, "ab%"), "ab%");
-  // Round trip over every byte value.
   var all: uint8[256];
   for i in 0..256 { all[i] = (uint8)i; }
   var s: string;

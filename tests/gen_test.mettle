@@ -1,4 +1,5 @@
 // The generated protobuf code compiles and round-trips.
+
 import "grpc/gen/google/rpc/status_pb";
 import "grpc/gen/google/rpc/error_details_pb";
 import "grpc/gen/grpc/health/v1/health_pb";

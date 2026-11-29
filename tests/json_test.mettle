@@ -1,9 +1,9 @@
 // The JSON parser: every value kind, escapes, numbers, errors, depth, fuzzing.
+
 import "grpc/json";
 import "tutil";
 import "grpc/arena";
 
-// A string of the first n of these bytes.
 fn bs(a: GrpcArena*, n: int64, b0: int32, b1: int32, b2: int32, b3: int32) -> string {
   var p: uint8* = (uint8*)grpc_arena_alloc(a, 5);
   p[0] = (uint8)b0;
@@ -35,7 +35,6 @@ fn perr(a: GrpcArena*, s: string) -> string {
   return e;
 }
 
-// The parsed number of a document, or -999 if it did not parse as one.
 fn num(a: GrpcArena*, s: string) -> float64 {
   var j: GrpcJson* = pok(a, s);
   if (j == 0 || j->kind != GRPC_JSON_NUMBER) { return -999.0; }
@@ -57,7 +56,6 @@ fn zeros(a: GrpcArena*, n: int64) -> string {
   return r;
 }
 
-// n nested arrays (or objects) around a 1.
 fn nest(a: GrpcArena*, n: int64, obj: bool) -> string {
   var open: string = "[";
   var close: string = "]";
@@ -110,7 +108,6 @@ fn survive(a: GrpcArena*, s: string) -> int32 {
 fn main() -> int32 {
   var a: GrpcArena* = grpc_arena_new();
 
-  // ---- every kind ----
   var j: GrpcJson* = pok(a, "null");
   t_ok("null", j != 0 && j->kind == GRPC_JSON_NULL);
   j = pok(a, " true ");
@@ -143,7 +140,6 @@ fn main() -> int32 {
     t_ok("a5", j->items[5].kind == GRPC_JSON_BOOL && j->items[5].b);
   }
 
-  // A long array forces the buffer to grow several times.
   var big: uint8* = (uint8*)grpc_arena_alloc(a, 2000);
   var bo: int64 = 0;
   big[bo] = 91;
@@ -169,7 +165,6 @@ fn main() -> int32 {
     t_ok("big array mid", j->items[123].num == 3.0);
   }
 
-  // ---- objects and lookup ----
   j = pok(a, "{{\"a\": 1, \"b\": {{\"c\": [true]}, \"a\": 2, \"\": 3}");
   t_ok("object parsed", j != 0 && j->kind == GRPC_JSON_OBJECT && j->count == 4);
   var ga: GrpcJson* = grpc_json_get(j, "a");
@@ -185,7 +180,6 @@ fn main() -> int32 {
   t_ok("get on array", grpc_json_get(gc, "a") == 0);
   t_ok("get on string", grpc_json_get(pok(a, "\"a\""), "a") == 0);
 
-  // ---- strings ----
   t_str("esc quote", str_of(a, "\"a\\\"b\""), "a\"b");
   t_str("esc backslash", str_of(a, "\"a\\\\b\""), "a\\b");
   t_str("esc slash", str_of(a, "\"a\\/b\""), "a/b");
@@ -226,7 +220,6 @@ fn main() -> int32 {
   t_eq("pair max b3", (int64)pair3.chars[3], 0xBF);
   t_eq("pair max b1", (int64)pair3.chars[1], 0x8F);
 
-  // ---- numbers ----
   t_ok("n 0", num(a, "0") == 0.0);
   t_ok("n -0", num(a, "-0") == 0.0);
   t_ok("n -0.5", num(a, "-0.5") == -0.5);
@@ -254,7 +247,6 @@ fn main() -> int32 {
   t_ok("n huge exponent digits", num(a, "0e999999999999999999999") == 0.0);
   t_ok("n in array", pok(a, "[-1,2]")->items[0].num == -1.0);
 
-  // ---- errors ----
   t_str("err empty", perr(a, ""), "json: unexpected end at byte 0");
   t_str("err blank", perr(a, "  \n"), "json: unexpected end at byte 3");
   t_str("err trailing", perr(a, "1 2"), "json: unexpected trailing data at byte 2");
@@ -313,7 +305,6 @@ fn main() -> int32 {
   t_str("err form feed ws", perr(a, bs(a, 2, 12, 49, 0, 0)), "json: unexpected character at byte 0");
   t_str("err ok", perr(a, "[]"), "ok");
 
-  // ---- depth ----
   t_ok("depth 64 arrays", pok(a, nest(a, 64, false)) != 0);
   t_str("depth 65 arrays", perr(a, nest(a, 65, false)), "json: nesting too deep at byte 64");
   t_ok("depth 64 objects", pok(a, nest(a, 64, true)) != 0);
@@ -321,7 +312,6 @@ fn main() -> int32 {
   t_ok("depth 100000 safe", perr(a, nest(a, 100000, false)) != "ok");
   t_ok("depth walk", pok(a, nest(a, 10, false))->items[0].items[0].count == 1);
 
-  // ---- fuzz: random strings ----
   t_seed(12345);
   var alphabet: string = "{{}[],:\"\\ntfu0123456789.-+eE \tabcdefABCDEF/";
   var buf: uint8[96];
@@ -350,7 +340,6 @@ fn main() -> int32 {
   t_eq("fuzz random no tree", neg, 0);
   t_ok("fuzz random mostly rejected", bad_count > 3000);
 
-  // ---- fuzz: mutations of a valid document ----
   var doc: string = "{{\"methodConfig\": [{{\"name\": [{{\"service\": \"a.B\", \"method\": \"c\"}], \"timeout\": \"1.5s\", \"retryPolicy\": {{\"maxAttempts\": 4, \"backoffMultiplier\": 2.0, \"codes\": [\"UNAVAILABLE\", 14]}}], \"s\": \"\\u00e9\\ud83d\\ude00\\n\", \"x\": [null, true, false, -1.5e-3]}";
   t_ok("fuzz doc is valid", survive(a, doc) == 1);
   var mb: uint8[512];
@@ -370,11 +359,9 @@ fn main() -> int32 {
       } else if (kind == 1) {
         mb[at] = alphabet.chars[(t_rand() >> 8) % alphabet.length];
       } else if (kind == 2) {
-        // Delete one byte.
         for i in at..n - 1 { mb[i] = mb[i + 1]; }
         n = n - 1;
       } else if (kind == 3) {
-        // Insert one byte.
         if (n < 500) {
           var i2: int64 = n;
           while (i2 > at) {
@@ -385,7 +372,6 @@ fn main() -> int32 {
           n = n + 1;
         }
       } else {
-        // Truncate.
         n = at;
         if (n == 0) { n = 1; }
       }
@@ -403,8 +389,8 @@ fn main() -> int32 {
   t_ok("fuzz mutate rejects some", mut_bad > 500);
   t_ok("fuzz mutate accepts some", mut_ok > 50);
 
-  // Every prefix of the valid document fails (it is one object), and
-  // never reads past the end.
+  // Every prefix of the valid document fails (it is one object), and never reads past the
+  // end.
   var prefix_ok: int32 = 0;
   for n in 0..dl {
     var s: string;

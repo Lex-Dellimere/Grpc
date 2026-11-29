@@ -1,4 +1,5 @@
 // Message framing, compression and the deframer, including hostile input.
+
 import "grpc/message";
 import "grpc/status";
 import "press/core/buf";
@@ -32,7 +33,6 @@ fn main() -> int32 {
   t_ok("accept identity", grpc_accept_has("", GRPC_ENC_IDENTITY));
   t_ok("accept no prefix match", !grpc_accept_has("gzipx", GRPC_ENC_GZIP));
 
-  // A stream of messages of mixed size, plain and compressed.
   var msg: uint8* = (uint8*)malloc(100000);
   for i in 0..100000 { msg[i] = (uint8)((i / 7) % 26 + 97); }
   for e in 0..3 {
@@ -62,7 +62,6 @@ fn main() -> int32 {
     press_buf_free(&out);
   }
 
-  // Limits: plain over max, and a compressed bomb over max.
   var big: PressBuf;
   grpc_frame(msg, 100000, GRPC_ENC_IDENTITY, false, &big);
   var d1: GrpcDeframer;
@@ -80,7 +79,6 @@ fn main() -> int32 {
   grpc_deframer_init(&d2, 0, GRPC_ENC_GZIP);
   t_eq("bomb refused", feed_all(&d2, bomb.data, bomb.len, 65536, &c1, &t1), GRPC_RESOURCE_EXHAUSTED);
   grpc_deframer_free(&d2);
-  // Compressed flag on an identity stream.
   var d3: GrpcDeframer;
   grpc_deframer_init(&d3, 0, GRPC_ENC_IDENTITY);
   t_eq("flag without encoding", feed_all(&d3, bomb.data, bomb.len, 65536, &c1, &t1), GRPC_INTERNAL);
@@ -88,7 +86,6 @@ fn main() -> int32 {
   press_buf_free(&bomb);
   free(zeros);
 
-  // Truncated stream, bad flag byte.
   var bad: uint8[7] = [0, 0, 0, 0, 5, 1, 2];
   var d4: GrpcDeframer;
   grpc_deframer_init(&d4, 0, GRPC_ENC_IDENTITY);
@@ -106,7 +103,6 @@ fn main() -> int32 {
   for round in 0..3000 {
     var n: int64 = (int64)(t_rand() % 4096);
     for j in 0..n { junk[j] = (uint8)(t_rand() & 255); }
-    // Make some prefixes plausible so the inflaters get exercised.
     if (n > 5 && round % 2 == 0) {
       junk[0] = 1;
       junk[1] = 0;

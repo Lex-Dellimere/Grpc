@@ -1,14 +1,5 @@
-// gRPC interop test client: runs one test case of
-// doc/interop-test-descriptions.md against grpc.testing.TestService over
-// plaintext h2c.
-//
-//   interop_client --server_host=127.0.0.1 --server_port=N --test_case=NAME
-//
-// --probe=false skips the probe call of client_compressed_unary and
-// client_compressed_streaming, for servers (grpc-go) that do not check
-// expect_compressed.
-//
-// Prints "PASS name" and exits 0, or prints "FAIL name: reason" and exits 1.
+// gRPC interop test client.
+
 import "std/io";
 import "std/mem";
 import "std/core";
@@ -21,15 +12,12 @@ import "gen/grpc/testing/test_grpc";
 const BODY_MAX: int64 = 524288;
 const TIMEOUT_NS: int64 = 20000000000;
 var g_zeros: uint8*;
-var g_probe: bool = true;   // --probe=false skips the INVALID_ARGUMENT probe calls
-
-// ---- helpers ----
+var g_probe: bool = true;
 
 fn st_text(st: GrpcStatus) -> string {
   return grpc_code_name(st.code) + ": " + st.message;
 }
 
-// A finished call's status with its text copied, so it outlives the call.
 struct Res {
   code: int32;
   text: string;
@@ -74,7 +62,6 @@ fn fill_simple(r: GtSimpleRequest*, resp_size: int32, body: int64) {
   r->payload = make_payload(body);
 }
 
-// comp: -1 leaves `compressed` unset, 0 is false, 1 is true.
 fn add_param(r: GtStreamingOutputCallRequest*, size: int32, comp: int32) {
   var p: GtResponseParameters;
   GtResponseParameters_init(&p);
@@ -97,7 +84,6 @@ fn size_text(got: int64, want: int64) -> string {
   return "payload is {got} bytes, want {want}";
 }
 
-// One UnaryCall. *got is the response payload size (see body_len).
 fn do_unary(ch: GrpcChannel*, req: GtSimpleRequest*, o: GrpcCallOptions*, got: int64*) -> GrpcStatus {
   var resp: GtSimpleResponse;
   GtSimpleResponse_init(&resp);
@@ -109,7 +95,6 @@ fn do_unary(ch: GrpcChannel*, req: GtSimpleRequest*, o: GrpcCallOptions*, got: i
   return st;
 }
 
-// Reads every response of a streaming call into sizes; returns the count.
 fn recv_all(c: GrpcCall*, sizes: int64*, cap: int64) -> int64 {
   var resp: GtStreamingOutputCallResponse;
   GtStreamingOutputCallResponse_init(&resp);
@@ -131,7 +116,6 @@ fn bin_md(c: GrpcCall*) {
   grpc_md_add(grpc_call_md(c), "x-grpc-test-echo-trailing-bin", v);
 }
 
-// "" when the call's headers and trailers carry the echoed metadata.
 fn check_md(c: GrpcCall*) -> string {
   var v: string;
   if (!grpc_md_get(grpc_call_headers_md(c), "x-grpc-test-echo-initial", &v)) {
@@ -146,8 +130,6 @@ fn check_md(c: GrpcCall*) -> string {
   }
   return "";
 }
-
-// ---- test cases: each returns "" on success, else the reason ----
 
 fn t_empty_unary(ch: GrpcChannel*) -> string {
   var o: GrpcCallOptions = call_opts();
@@ -320,8 +302,7 @@ fn t_cancel_after_first_response(ch: GrpcChannel*) -> string {
   return "";
 }
 
-// UnaryCall then FullDuplexCall, each asking the server to end with
-// (code 2, msg). The status must come back unchanged.
+// The status must come back unchanged.
 fn status_both(ch: GrpcChannel*, msg: string, with_duplex: bool) -> string {
   var o: GrpcCallOptions = call_opts();
   var req: GtSimpleRequest;
@@ -366,7 +347,6 @@ fn t_special_status_message(ch: GrpcChannel*) -> string {
 fn t_custom_metadata(ch: GrpcChannel*) -> string {
   var o: GrpcCallOptions = call_opts();
 
-  // UnaryCall by hand: the unary stub has no way to attach metadata.
   var req: GtSimpleRequest;
   fill_simple(&req, 314159, 271828);
   var c: GrpcCall* = grpc_call_start(ch, GtTestService_UnaryCall_PATH, GRPC_UNARY, &o);
@@ -397,7 +377,6 @@ fn t_custom_metadata(ch: GrpcChannel*) -> string {
   grpc_call_free(c);
   if (why.length > 0) { return why; }
 
-  // FullDuplexCall.
   c = GtTestService_FullDuplexCall_start(ch, &o);
   bin_md(c);
   var dreq: GtStreamingOutputCallRequest;
@@ -446,8 +425,6 @@ fn t_unimplemented_service(ch: GrpcChannel*) -> string {
   return "";
 }
 
-// One UnaryCall asking for expect_compressed = expect; compress sets the
-// request side. Returns the status, size is the response payload size.
 fn compressed_unary(ch: GrpcChannel*, compress: bool, expect: bool, got: int64*) -> GrpcStatus {
   var o: GrpcCallOptions = call_opts();
   o.compress = compress;
@@ -477,8 +454,8 @@ fn t_client_compressed_unary(ch: GrpcChannel*) -> string {
   return "";
 }
 
-// The client cannot see the message flag of a response, so only the
-// payload size is checked.
+// The client cannot see the message flag of a response, so only the payload size is
+// checked.
 fn t_server_compressed_unary(ch: GrpcChannel*) -> string {
   for i in 0..2 {
     var o: GrpcCallOptions = call_opts();
@@ -494,9 +471,7 @@ fn t_server_compressed_unary(ch: GrpcChannel*) -> string {
   return "";
 }
 
-// One StreamingInputCall of two messages (expect_compressed true then false)
-// where the first is sent compressed. With probe, the call sends only an
-// uncompressed first message and must fail.
+// With probe, the call sends only an uncompressed first message and must fail.
 fn streaming_input_expect(ch: GrpcChannel*, probe: bool, total: int32*) -> Res {
   var o: GrpcCallOptions = call_opts();
   o.compress = !probe;
@@ -508,7 +483,6 @@ fn streaming_input_expect(ch: GrpcChannel*, probe: bool, total: int32*) -> Res {
   GtTestService_StreamingInputCall_write(c, &req);
   GtStreamingInputCallRequest_free(&req);
   if (!probe) {
-    // Per message: the second one goes out uncompressed.
     c->compress = false;
     GtStreamingInputCallRequest_init(&req);
     req.expect_compressed = bool_val(false);
@@ -558,7 +532,6 @@ fn compressed_out(ch: GrpcChannel*, sizes: int64*, n: int64*) -> Res {
   return st;
 }
 
-// As for the unary case, only the payload sizes can be checked.
 fn t_server_compressed_streaming(ch: GrpcChannel*) -> string {
   var sizes: int64[2];
   var n: int64 = 0;
@@ -570,9 +543,6 @@ fn t_server_compressed_streaming(ch: GrpcChannel*) -> string {
   return "";
 }
 
-// ---- main ----
-
-// The value of --name=value or --name value, or "".
 fn flag(argc: int32, argv: cstring*, name: string) -> string {
   var empty: string = "";
   for i in 1..argc {

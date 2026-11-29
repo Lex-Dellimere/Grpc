@@ -1,6 +1,5 @@
-// Client and server end to end over the in-memory transport: the four call
-// kinds, metadata, status details, deadlines, cancellation, compression,
-// limits, interceptors, retries and hedging.
+// Client and server end to end over the in-memory transport.
+
 import "grpc/grpc";
 import "tutil";
 import "std/mem";
@@ -26,8 +25,6 @@ fn starts(s: string, p: string) -> bool {
   }
   return true;
 }
-
-// ---- server handlers ----------------------------------------------------------
 
 fn unary_msg(u: rawptr, c: GrpcCall*, m: GrpcBytes*) {
   var req: string = str_of(m);
@@ -77,7 +74,7 @@ fn on_cancel(u: rawptr, c: GrpcCall*) {
 fn hedge_msg(u: rawptr, c: GrpcCall*, m: GrpcBytes*) {
   g_fail_count = g_fail_count + 1;
   if (g_fail_count == 1) {
-    g_hang = c;   // the first attempt never answers
+    g_hang = c;  // the first attempt never answers
     return;
   }
   grpc_srv_send(c, *m);
@@ -114,8 +111,6 @@ fn cstream_close(u: rawptr, c: GrpcCall*) {
 fn bidi_msg(u: rawptr, c: GrpcCall*, m: GrpcBytes*) {
   grpc_srv_send(c, *m);
 }
-
-// ---- interceptors -------------------------------------------------------------
 
 fn client_auth(u: rawptr, c: GrpcCall*, st: GrpcStatus*) -> bool {
   grpc_md_add(grpc_call_md(c), "authorization", "Bearer secret");
@@ -195,7 +190,6 @@ fn main() -> int32 {
   grpc_channel_init(&ch, grpc_mem_transport(&pipe.client), &copts);
   var o: GrpcCallOptions = grpc_call_options();
 
-  // Unary echo with metadata both ways.
   var c: GrpcCall* = grpc_call_start(&ch, "/test.Echo/Plain", GRPC_UNARY, &o);
   grpc_md_add(grpc_call_md(c), "x-echo", "hello");
   grpc_call_send(c, grpc_bytes("ping"));
@@ -210,7 +204,6 @@ fn main() -> int32 {
   t_ok("trailer md", grpc_md_get(grpc_call_trailers_md(c), "x-trail", &v) && v == "hello");
   grpc_call_free(c);
 
-  // Metadata through the call options, as unary stubs use it.
   var omd: GrpcMetadata;
   grpc_md_init(&omd, a);
   grpc_md_add(&omd, "x-echo", "via-options");
@@ -222,7 +215,6 @@ fn main() -> int32 {
   t_ok("options md", grpc_md_get(grpc_call_headers_md(c), "x-echo", &v) && v == "via-options");
   grpc_call_free(c);
 
-  // grpc_unary helper and compression of a big message.
   var bigs: uint8* = (uint8*)malloc(150000);
   for i in 0..150000 { bigs[i] = (uint8)(97 + (i / 13) % 7); }
   var big: GrpcBytes;
@@ -239,7 +231,6 @@ fn main() -> int32 {
   t_ok("big same", same);
   if (out.data != 0) { free(out.data); }
 
-  // Server receive limit (200000) on an uncompressed message.
   var huge: uint8* = (uint8*)malloc(300000);
   big.data = huge;
   big.len = 300000;
@@ -247,17 +238,14 @@ fn main() -> int32 {
   t_eq("too big", st.code, GRPC_RESOURCE_EXHAUSTED);
   free(huge);
 
-  // Status details and message encoding.
   st = grpc_unary(&ch, "/test.Echo/Plain", grpc_bytes("details"), &out, &o);
   t_eq("details code", st.code, GRPC_FAILED_PRECONDITION);
   t_str("details message", st.message, "bad state: 100% wrong\n");
   t_ok("details bytes", st.details == "\0\traw");
 
-  // Unknown method.
   st = grpc_unary(&ch, "/test.Echo/Nope", grpc_bytes("x"), &out, &o);
   t_eq("unimplemented", st.code, GRPC_UNIMPLEMENTED);
 
-  // Retries: two UNAVAILABLE, then success on the third attempt.
   g_fail_count = 0;
   st = grpc_unary(&ch, "/test.Echo/Unary", grpc_bytes("fail3"), &out, &o);
   t_eq("retry ok", st.code, GRPC_OK);
@@ -265,13 +253,11 @@ fn main() -> int32 {
   t_eq("previous attempts", g_prev_attempts, 2);
   if (out.data != 0) { free(out.data); }
 
-  // Retries give up after maxAttempts.
   g_fail_count = 0;
   st = grpc_unary(&ch, "/test.Echo/Unary", grpc_bytes("pushback"), &out, &o);
   t_eq("retry gives up", st.code, GRPC_UNAVAILABLE);
   t_eq("max attempts", g_fail_count, 4);
 
-  // Hedging: the first attempt hangs, the second answers and wins.
   g_fail_count = 0;
   g_cancels = 0;
   st = grpc_unary(&ch, "/test.Echo/Hedge", grpc_bytes("h"), &out, &o);
@@ -289,7 +275,6 @@ fn main() -> int32 {
   grpc_server_conn_poll(&sc);
   t_eq("server saw cancel", g_cancels, 1);
 
-  // Server streaming.
   c = grpc_call_start(&ch, "/test.Echo/ServerStream", GRPC_SERVER_STREAMING, &o);
   grpc_call_send(c, grpc_bytes("30"));
   grpc_call_close_send(c);
@@ -304,7 +289,6 @@ fn main() -> int32 {
   t_eq("server stream ok", grpc_call_finish(c).code, GRPC_OK);
   grpc_call_free(c);
 
-  // Client streaming.
   c = grpc_call_start(&ch, "/test.Echo/ClientStream", GRPC_CLIENT_STREAMING, &o);
   var total: int64 = 0;
   for i in 1..21 {
@@ -324,7 +308,6 @@ fn main() -> int32 {
   t_eq("client stream ok", grpc_call_finish(c).code, GRPC_OK);
   grpc_call_free(c);
 
-  // Bidirectional: ping-pong, one message at a time.
   c = grpc_call_start(&ch, "/test.Echo/Bidi", GRPC_BIDI_STREAMING, &o);
   var pp: bool = true;
   for i in 0..50 {
@@ -338,7 +321,6 @@ fn main() -> int32 {
   t_eq("bidi ok", grpc_call_finish(c).code, GRPC_OK);
   grpc_call_free(c);
 
-  // Client cancel in the middle of a bidi call.
   g_cancels = 0;
   c = grpc_call_start(&ch, "/test.Echo/Bidi", GRPC_BIDI_STREAMING, &o);
   grpc_call_send(c, grpc_bytes("one"));
@@ -349,7 +331,6 @@ fn main() -> int32 {
   grpc_server_conn_poll(&sc);
   t_eq("server saw client cancel", g_cancels, 1);
 
-  // Two calls open at once on one channel.
   var c1: GrpcCall* = grpc_call_start(&ch, "/test.Echo/Bidi", GRPC_BIDI_STREAMING, &o);
   var c2: GrpcCall* = grpc_call_start(&ch, "/test.Echo/Bidi", GRPC_BIDI_STREAMING, &o);
   grpc_call_send(c1, grpc_bytes("a1"));
@@ -363,7 +344,6 @@ fn main() -> int32 {
   grpc_call_free(c1);
   grpc_call_free(c2);
 
-  // A channel without the auth interceptor is turned away by the server's.
   var pipe2: GrpcMemPipe;
   grpc_mem_pipe_init(&pipe2);
   var sc2: GrpcServerConn;
@@ -377,7 +357,6 @@ fn main() -> int32 {
   t_eq("unauthenticated", st.code, GRPC_UNAUTHENTICATED);
   t_str("unauth message", st.message, "no token");
 
-  // Graceful shutdown: GOAWAY, then new calls fail fast (no reconnect).
   grpc_server_conn_shutdown(&sc2);
   st = grpc_unary(&ch2, "/test.Echo/Plain", grpc_bytes("x"), &out, &o);
   t_eq("after goaway", st.code, GRPC_UNAVAILABLE);

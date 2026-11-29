@@ -1,9 +1,5 @@
-// gRPC service config: per-method timeouts, retries and hedging, the retry
-// throttle, and the load balancing policy name.
-//
-// The JSON format is grpc/grpc doc/service_config.md; the retry and hedging
-// rules are gRFC A6. Parsing is strict: a field of the wrong type or a
-// value out of range rejects the whole config. Unknown keys are ignored.
+// gRPC service config.
+
 import "std/mem";
 import "grpc/arena";
 import "grpc/json";
@@ -12,8 +8,6 @@ import "grpc/status";
 const MAX_I64: int64 = 9223372036854775807;
 const MAX_ATTEMPTS_CAP: int64 = 5;
 
-// A method a config applies to. method "" means every method of the
-// service; both "" means every method.
 export struct GrpcMethodName {
   service: string;
   method_name: string;
@@ -24,22 +18,22 @@ export struct GrpcRetryPolicy {
   initial_backoff_ns: int64;
   max_backoff_ns: int64;
   multiplier: float64;
-  codes: uint32;            // bit (1 << code) set for each retryable status code
+  codes: uint32;
 }
 
 export struct GrpcHedgingPolicy {
   max_attempts: int32;
   delay_ns: int64;
-  non_fatal: uint32;        // bit (1 << code) set for each non-fatal status code
+  non_fatal: uint32;
 }
 
 export struct GrpcMethodConfig {
   names: GrpcMethodName*;
   nnames: int64;
-  wait_for_ready: int32;    // -1 unset, 0 false, 1 true
-  timeout_ns: int64;        // 0 = unset
-  max_request_bytes: int64; // 0 = unset
-  max_response_bytes: int64; // 0 = unset
+  wait_for_ready: int32;
+  timeout_ns: int64;
+  max_request_bytes: int64;
+  max_response_bytes: int64;
   has_retry: bool;
   retry: GrpcRetryPolicy;
   has_hedging: bool;
@@ -55,12 +49,8 @@ export struct GrpcServiceConfig {
   token_ratio: float64;
 }
 
-// ---- durations --------------------------------------------------------------
-
-// Reads a proto3 JSON Duration ("1s", "0.5s", "1.000000001s") into
-// nanoseconds. Returns -1 if it is not valid: no 's' at the end, no digits,
-// more than 9 fraction digits, a sign, or more than the proto limit of
-// 315576000000 seconds. A value too big for int64 nanoseconds saturates.
+// Reads a proto3 JSON Duration ("1s", "0.5s", "1.000000001s") into nanoseconds. A value too
+// big for int64 nanoseconds saturates.
 export fn grpc_duration_parse(s: string) -> int64 {
   var n: int64 = (int64)s.length;
   if (n < 2 || s.chars[n - 1] != 115) { return -1; }
@@ -93,23 +83,17 @@ export fn grpc_duration_parse(s: string) -> int64 {
   return secs * 1000000000 + frac;
 }
 
-// ---- status code masks ------------------------------------------------------
-
 export fn grpc_code_in(mask: uint32, code: int32) -> bool {
   if (code < 0 || code > 31) { return false; }
   var bit: uint32 = (uint32)1 << code;
   return (mask & bit) != 0;
 }
 
-// ---- retry math -------------------------------------------------------------
-
-// The wait before retry number retry_n (1 for the first retry):
-// rnd * min(initial * multiplier^(retry_n - 1), max). rnd is in [0, 1).
 export fn grpc_retry_backoff_ns(p: GrpcRetryPolicy*, retry_n: int32, rnd: float64) -> int64 {
   if (p->initial_backoff_ns <= 0 || p->max_backoff_ns <= 0 || rnd <= 0.0) { return 0; }
   var cap: float64 = (float64)p->max_backoff_ns;
-  // multiplier^(retry_n - 1) by squaring; a float overflow to infinity
-  // only ends up clamped by the cap.
+  // multiplier^(retry_n, 1) by squaring; a float overflow to infinity only ends up clamped
+  // by the cap.
   var factor: float64 = 1.0;
   var base: float64 = p->multiplier;
   var e: int32 = retry_n - 1;
@@ -125,9 +109,7 @@ export fn grpc_retry_backoff_ns(p: GrpcRetryPolicy*, retry_n: int32, rnd: float6
   return (int64)r;
 }
 
-// The retry throttle of a channel (gRFC A6). Every failed attempt takes a
-// token; every success gives ratio back. Retries are allowed while more
-// than half the tokens are left.
+// The retry throttle of a channel (gRFC A6).
 export struct GrpcRetryThrottle {
   tokens: float64;
   max_tokens: float64;
@@ -154,9 +136,7 @@ export fn grpc_throttle_allows(t: GrpcRetryThrottle*) -> bool {
   return t->tokens > t->max_tokens / 2.0;
 }
 
-// The delay a grpc-retry-pushback-ms value asks for, in nanoseconds. A
-// value that is not a plain non-negative decimal integer (negative, empty,
-// junk) means "do not retry" and gives -1. Huge values saturate.
+// The delay a grpc-retry-pushback-ms value asks for, in nanoseconds.
 export fn grpc_pushback_parse(v: string) -> int64 {
   var n: int64 = (int64)v.length;
   if (n == 0) { return -1; }
@@ -176,9 +156,6 @@ export fn grpc_pushback_parse(v: string) -> int64 {
   return ms * 1000000;
 }
 
-// ---- lookup -----------------------------------------------------------------
-
-// True if s[from .. from+len) equals t.
 fn sc_same(s: string, from: int64, len: int64, t: string) -> bool {
   if ((int64)t.length != len) { return false; }
   for i in 0..len {
@@ -187,9 +164,6 @@ fn sc_same(s: string, from: int64, len: int64, t: string) -> bool {
   return true;
 }
 
-// The config for a call path "/pkg.Service/Method": an entry naming the
-// method, else one naming its service, else the default entry. Returns 0
-// if none applies. A path that is not of that form only gets the default.
 export fn grpc_svc_config_find(c: GrpcServiceConfig*, path: string) -> GrpcMethodConfig* {
   var n: int64 = (int64)path.length;
   var well_formed: bool = false;
@@ -234,11 +208,6 @@ export fn grpc_svc_config_find(c: GrpcServiceConfig*, path: string) -> GrpcMetho
   return (GrpcMethodConfig*)0;
 }
 
-// ---- parsing ----------------------------------------------------------------
-
-// An integer from a JSON number, or from a string of digits (proto3 JSON
-// writes 64-bit integers as strings). Returns false for anything else,
-// for a fraction, and for a value past int64.
 fn sc_int(j: GrpcJson*, out: int64*) -> bool {
   if (j->kind == GRPC_JSON_NUMBER) {
     var v: float64 = j->num;
@@ -273,8 +242,6 @@ fn sc_int(j: GrpcJson*, out: int64*) -> bool {
   return false;
 }
 
-// A Duration field. Absent gives ok with *out = 0 and *present = false.
-// Returns false if it is there but not a valid Duration string.
 fn sc_duration(o: GrpcJson*, key: string, out: int64*, present: bool*) -> bool {
   var j: GrpcJson* = grpc_json_get(o, key);
   *present = false;
@@ -288,7 +255,6 @@ fn sc_duration(o: GrpcJson*, key: string, out: int64*, present: bool*) -> bool {
   return true;
 }
 
-// A non-negative size limit field; 0 when absent.
 fn sc_limit(o: GrpcJson*, key: string, out: int64*) -> bool {
   var j: GrpcJson* = grpc_json_get(o, key);
   *out = 0;
@@ -299,8 +265,6 @@ fn sc_limit(o: GrpcJson*, key: string, out: int64*) -> bool {
   return true;
 }
 
-// Reads a mask of status codes from an array of names (any case) or
-// integers 0..16. Returns false on any other element.
 fn sc_codes(arr: GrpcJson*, mask: uint32*) -> bool {
   var m: uint32 = 0;
   if (arr->kind != GRPC_JSON_ARRAY) { return false; }
@@ -320,7 +284,6 @@ fn sc_codes(arr: GrpcJson*, mask: uint32*) -> bool {
   return true;
 }
 
-// maxAttempts for retry and hedging: an integer above 1, capped at 5.
 fn sc_attempts(o: GrpcJson*, out: int32*) -> bool {
   var j: GrpcJson* = grpc_json_get(o, "maxAttempts");
   if (j == 0) { return false; }
@@ -374,7 +337,6 @@ fn sc_hedging(o: GrpcJson*, h: GrpcHedgingPolicy*) -> string {
   return "";
 }
 
-// True if (service, method) is already named by one of the first n configs.
 fn sc_name_seen(ms: GrpcMethodConfig*, n: int64, service: string, meth: string) -> bool {
   for i in 0..n {
     for j in 0..ms[i].nnames {
@@ -384,8 +346,7 @@ fn sc_name_seen(ms: GrpcMethodConfig*, n: int64, service: string, meth: string) 
   return false;
 }
 
-// Reads methodConfig object o into ms[idx]. Its names must not repeat any
-// name of the configs before it (ms[0..idx)).
+// Its names must not repeat any name of the configs before it (ms[0..idx)).
 fn sc_method(a: GrpcArena*, o: GrpcJson*, ms: GrpcMethodConfig*, idx: int64) -> string {
   var m: GrpcMethodConfig* = &ms[idx];
   if (o->kind != GRPC_JSON_OBJECT) { return "must be an object"; }
@@ -412,7 +373,6 @@ fn sc_method(a: GrpcArena*, o: GrpcJson*, ms: GrpcMethodConfig*, idx: int64) -> 
     if (sc_name_seen(ms, idx, m->names[i].service, m->names[i].method_name)) {
       return "name appears more than once";
     }
-    // Also against the earlier names of this same config.
     for k in 0..i {
       if (m->names[k].service == m->names[i].service && m->names[k].method_name == m->names[i].method_name) {
         return "name appears more than once";
@@ -452,7 +412,6 @@ fn sc_method(a: GrpcArena*, o: GrpcJson*, ms: GrpcMethodConfig*, idx: int64) -> 
   return "";
 }
 
-// Copies s into the arena.
 fn sc_copy(a: GrpcArena*, s: string) -> string {
   var p: uint8* = (uint8*)grpc_arena_alloc(a, (int64)s.length + 1);
   if (s.length > 0) { memcpy(p, s.chars, (int64)s.length); }
@@ -462,7 +421,6 @@ fn sc_copy(a: GrpcArena*, s: string) -> string {
   return r;
 }
 
-// "<where>: <what>" in the arena.
 fn sc_error_at(a: GrpcArena*, where_: string, what: string) -> string {
   var m: string = "{where_}: {what}";
   var r: string = sc_copy(a, m);
@@ -478,7 +436,6 @@ fn sc_lower(a: GrpcArena*, s: string) -> string {
   return r;
 }
 
-// "retryThrottling" into the config.
 fn sc_throttle(o: GrpcJson*, out: GrpcServiceConfig*) -> string {
   if (o->kind != GRPC_JSON_OBJECT) { return "must be an object"; }
   var mt: GrpcJson* = grpc_json_get(o, "maxTokens");
@@ -489,8 +446,6 @@ fn sc_throttle(o: GrpcJson*, out: GrpcServiceConfig*) -> string {
   if (tr == 0 || tr->kind != GRPC_JSON_NUMBER || !(tr->num > 0.0)) {
     return "tokenRatio must be a number greater than 0";
   }
-  // Keep three decimals, cutting the rest. The nudge absorbs binary
-  // rounding (0.57 is stored a hair below 0.57).
   var milli: float64 = (float64)(int64)(tr->num * 1000.0 + 1e-6);
   if (milli < 1.0) { return "tokenRatio must be at least 0.001"; }
   out->has_throttle = true;
@@ -499,7 +454,6 @@ fn sc_throttle(o: GrpcJson*, out: GrpcServiceConfig*) -> string {
   return "";
 }
 
-// "loadBalancingConfig" or the legacy "loadBalancingPolicy" into lb_policy.
 fn sc_lb(a: GrpcArena*, o: GrpcJson*, out: GrpcServiceConfig*) -> string {
   var lbc: GrpcJson* = grpc_json_get(o, "loadBalancingConfig");
   if (lbc != 0) {
@@ -525,8 +479,7 @@ fn sc_lb(a: GrpcArena*, o: GrpcJson*, out: GrpcServiceConfig*) -> string {
   return "";
 }
 
-// Parses a service config document into *out (allocated from a). Returns
-// "" on success, otherwise a message saying what is wrong.
+// Returns "" on success, otherwise a message saying what is wrong.
 export fn grpc_svc_config_parse(a: GrpcArena*, json: string, out: GrpcServiceConfig*) -> string {
   var zero: GrpcServiceConfig;
   *out = zero;

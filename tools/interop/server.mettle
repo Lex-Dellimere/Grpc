@@ -1,9 +1,5 @@
 // gRPC interop test server: grpc.testing.TestService over plaintext h2c.
-//
-//   interop_server --port=N
-//
-// Behaviour follows doc/interop-test-descriptions.md of the gRPC repository.
-// One thread serves each connection.
+
 import "std/io";
 import "std/mem";
 import "std/core";
@@ -15,26 +11,21 @@ import "codec/core/list";
 import "grpc/grpc";
 import "gen/grpc/testing/test_grpc";
 
-// Largest payload a request may ask for. Every response body points into
-// one shared zero-filled block of this size.
 const MAX_PAYLOAD: int64 = 4194304;
 var g_zeros: uint8*;
 
-// One ResponseParameters, copied out of the request (HalfDuplexCall keeps
-// them until the client half-closes).
 struct RParam {
   size: int32;
   interval_us: int32;
   compress: bool;
 }
 
-// What a streaming call remembers between messages. Lives in GrpcCall.user.
 struct CallState {
-  total: int64;                 // StreamingInputCall: payload bytes so far
-  bad_code: int32;              // StreamingInputCall: status to end with, 0 none
+  total: int64;
+  bad_code: int32;
   bad_msg: string;
-  echoed: bool;                 // metadata already echoed
-  params: CodecList<RParam>;    // HalfDuplexCall
+  echoed: bool;
+  params: CodecList<RParam>;
 }
 
 fn state_of(c: GrpcCall*) -> CallState* {
@@ -50,8 +41,6 @@ fn state_free(c: GrpcCall*) {
   c->user = (rawptr)0;
 }
 
-// Echo Metadata: x-grpc-test-echo-initial goes back as a response header,
-// x-grpc-test-echo-trailing-bin as a trailer. Call before the first send.
 fn echo_md(c: GrpcCall*) {
   var req: GrpcMetadata* = grpc_call_headers_md(c);
   var v: string;
@@ -63,8 +52,6 @@ fn echo_md(c: GrpcCall*) {
   }
 }
 
-// CompressedRequest: INVALID_ARGUMENT unless the message arrived compressed
-// exactly when the client said it would.
 fn check_expect(c: GrpcCall*, expect: GtBoolValue*) -> GrpcStatus {
   if (expect != 0 && expect->value != c->recv_compressed) {
     if (expect->value) { return grpc_status(GRPC_INVALID_ARGUMENT, "expected a compressed request"); }
@@ -73,7 +60,6 @@ fn check_expect(c: GrpcCall*, expect: GtBoolValue*) -> GrpcStatus {
   return grpc_status(GRPC_OK, "");
 }
 
-// Echo Status: the status a request asks for, or OK when it asks for none.
 fn wanted_status(es: GtEchoStatus*) -> GrpcStatus {
   if (es != 0 && es->code != 0) { return grpc_status(es->code, es->message); }
   return grpc_status(GRPC_OK, "");
@@ -90,7 +76,6 @@ fn payload_of(size: int32) -> GtPayload* {
   return p;
 }
 
-// Sends one streaming response; compression applies to this message only.
 fn send_one(c: GrpcCall*, size: int32, compress: bool) {
   grpc_srv_compress(c, compress);
   var r: GtStreamingOutputCallResponse;
@@ -100,7 +85,6 @@ fn send_one(c: GrpcCall*, size: int32, compress: bool) {
   GtStreamingOutputCallResponse_free(&r);
 }
 
-// Sends one response per parameter, sleeping interval_us before each.
 fn send_params(c: GrpcCall*, ps: CodecList<RParam>*) {
   for i in 0..ps->len {
     var p: RParam = ps->data[i];
@@ -124,8 +108,6 @@ fn param_of(p: GtResponseParameters*) -> RParam {
   return r;
 }
 
-// ---- unary ----
-
 fn empty_call(u: rawptr, c: GrpcCall*, req: GtEmpty*, resp: GtEmpty*) -> GrpcStatus {
   return grpc_status(GRPC_OK, "");
 }
@@ -143,8 +125,6 @@ fn unary_call(u: rawptr, c: GrpcCall*, req: GtSimpleRequest*, resp: GtSimpleResp
   return grpc_status(GRPC_OK, "");
 }
 
-// ---- server streaming ----
-
 fn streaming_output_call(u: rawptr, c: GrpcCall*, req: GtStreamingOutputCallRequest*) -> GrpcStatus {
   echo_md(c);
   var want: GrpcStatus = wanted_status(req->response_status);
@@ -158,8 +138,6 @@ fn streaming_output_call(u: rawptr, c: GrpcCall*, req: GtStreamingOutputCallRequ
   codec_list_free(&ps);
   return grpc_status(GRPC_OK, "");
 }
-
-// ---- client streaming ----
 
 fn streaming_input_call(u: rawptr, c: GrpcCall*, req: GtStreamingInputCallRequest*) {
   var s: CallState* = state_of(c);
@@ -185,8 +163,6 @@ fn streaming_input_done(u: rawptr, c: GrpcCall*, resp: GtStreamingInputCallRespo
   echo_md(c);
   return st;
 }
-
-// ---- bidirectional ----
 
 fn full_duplex_call(u: rawptr, c: GrpcCall*, req: GtStreamingOutputCallRequest*) {
   var s: CallState* = state_of(c);
@@ -218,7 +194,6 @@ fn full_duplex_done(u: rawptr, c: GrpcCall*) -> GrpcStatus {
   return grpc_status(GRPC_OK, "");
 }
 
-// HalfDuplexCall: keep the parameters, answer after the client half-closes.
 fn half_duplex_call(u: rawptr, c: GrpcCall*, req: GtStreamingOutputCallRequest*) {
   var s: CallState* = state_of(c);
   for i in 0..req->response_parameters.len {
@@ -242,8 +217,6 @@ fn on_cancel(u: rawptr, c: GrpcCall*) {
   state_free(c);
   grpc_srv_finish(c, grpc_status(GRPC_CANCELLED, ""));
 }
-
-// ---- connections ----
 
 struct Conn {
   fd: int64;

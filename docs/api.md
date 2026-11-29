@@ -5,10 +5,7 @@ brings in all of it; single modules (`grpc/status`, `grpc/client`...) work too.
 
 ## Memory
 
-The library allocates from `GrpcArena`, a bump allocator on malloc:
-`grpc_arena_new()`, `grpc_arena_alloc(a, n)`, `grpc_arena_reset(a)`,
-`grpc_arena_free(a)`. Functions that copy strings for you (metadata,
-service configs, JSON) take one. Each call has its own, freed with the call.
+`GrpcArena` is a bump allocator on malloc: `grpc_arena_new()`, `grpc_arena_alloc(a, n)`, `grpc_arena_reset(a)`, `grpc_arena_free(a)`. Functions that copy strings (metadata, service configs, JSON) take one; each call has its own.
 
 ## Status
 
@@ -101,15 +98,7 @@ var cfg: GrpcServiceConfig;
 var err: string = grpc_svc_config_parse(grpc_arena_new(), json_text, &cfg);   // "" when fine
 ```
 
-The JSON is the one of doc/service_config.md. A call follows its method's
-`retryPolicy` or `hedgingPolicy` (gRFC A6): requests are kept in a send
-log and replayed on a new stream until the call commits, which happens
-when response headers arrive or the log passes `retry_buffer`. Retries
-wait a jittered exponential backoff, or the server's
-`grpc-retry-pushback-ms`; `retryThrottling` stops retries when too many
-fail. Streams the server refused, or that a GOAWAY says it never saw, are
-retried at once without counting as an attempt. The server sees
-`grpc-previous-rpc-attempts` as `c->prev_attempts`.
+The JSON is the one of doc/service_config.md. A call follows its method's `retryPolicy` or `hedgingPolicy` (gRFC A6), and `retryThrottling` stops retries when too many fail. The server sees `grpc-previous-rpc-attempts` as `c->prev_attempts`.
 
 ## Server
 
@@ -141,28 +130,15 @@ Inside a handler:
 | `grpc_srv_pending(c)` | bytes not yet taken by flow control |
 | `grpc_srv_finish(c, status)` | end the call; do not touch it afterwards |
 
-Every call a handler has seen must be finished exactly once, also after
-`on_cancel`. A request for an unknown method gets UNIMPLEMENTED; a
-request that is not gRPC (wrong method or content type) gets HTTP 405 or
-415. `grpc_server_conn_shutdown` sends GOAWAY and closes once the running
-calls end. Pings closer than `min_ping_interval_ns` count as strikes; the
-third gets GOAWAY `ENHANCE_YOUR_CALM` "too_many_pings".
+Every call a handler has seen must be finished exactly once, also after `on_cancel`. A request for an unknown method gets UNIMPLEMENTED. `grpc_server_conn_shutdown` sends GOAWAY and closes once the running calls end.
 
 ## Interceptors
 
-`GrpcInterceptor { user, on_start, on_send, on_headers, on_recv, on_close }`,
-any of them 0. `on_start`, `on_send` and `on_recv` return false to fail
-the call with the status they fill in. The first interceptor in the list
-is the outermost: it sees `on_start` and `on_send` first and `on_recv`
-and `on_close` last. On the server, `on_start` sees the request metadata
-and is the place for authentication.
+`GrpcInterceptor { user, on_start, on_send, on_headers, on_recv, on_close }`, any of them 0. `on_start`, `on_send` and `on_recv` return false to fail the call with the status they fill in. The first interceptor in the list is the outermost. On the server, `on_start` sees the request metadata.
 
 ## Compression
 
-`GRPC_ENC_IDENTITY`, `GRPC_ENC_GZIP`, `GRPC_ENC_DEFLATE` (zlib format, as
-grpc-go and grpc-java send it). Decompressed messages are held to
-`max_recv` while they inflate, so a small compressed bomb fails with
-RESOURCE_EXHAUSTED instead of using memory.
+`GRPC_ENC_IDENTITY`, `GRPC_ENC_GZIP` and `GRPC_ENC_DEFLATE` (zlib format). Decompressed messages are held to `max_recv`, so a compressed bomb fails with RESOURCE_EXHAUSTED.
 
 ## Rich errors
 
@@ -210,9 +186,7 @@ functions over one HTTP/2 connection, seen as streams and events.
 | `grpc_h2_free(&t)` | close and free |
 | `grpc_mem_pipe_init`, `grpc_mem_transport` | a client and server pair in memory |
 
-HTTP/2 is std/h2conn. One `GrpcH2` is one connection; a server accepts
-sockets and runs one `GrpcServerConn` per connection (one thread each, or
-its own loop with `grpc_server_conn_step`).
+A server runs one `GrpcServerConn` per accepted connection.
 
 ## TLS
 
@@ -231,8 +205,4 @@ grpc_tls_dial(&t, &s, "example.com", 443, &cfg, 5000);   // GRPC_TLS_OK
 copts.scheme = "https";
 ```
 
-A server calls `grpc_tls_accept(&t, &s, fd, &cfg)` on each accepted
-socket, with `mtls_config_load_cert_files(&cfg, chain, key)`. For mutual
-TLS set `cfg.roots` and `cfg.client_auth = MTLS_CLIENT_AUTH_REQUIRE` on
-the server and load a client certificate on the client. ALPN `h2` is
-added to the config and required of the peer.
+A server calls `grpc_tls_accept(&t, &s, fd, &cfg)` on each accepted socket, with `mtls_config_load_cert_files(&cfg, chain, key)`. For mutual TLS set `cfg.roots` and `cfg.client_auth = MTLS_CLIENT_AUTH_REQUIRE` on the server and load a client certificate on the client.

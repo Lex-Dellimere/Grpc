@@ -1,9 +1,5 @@
 // Deadlines, the grpc-timeout header, and cancellation.
-//
-// A deadline is a point on the monotonic clock in nanoseconds; 0 means none.
-// grpc-timeout is 1 to 8 ASCII digits and a unit: H M S m u n
-// (doc/PROTOCOL-HTTP2.md). A server receiving one sets its own deadline
-// from it, so a deadline carries on to every call the handler makes.
+
 import "std/time";
 import "grpc/status";
 
@@ -14,7 +10,6 @@ export fn grpc_now_ns() -> int64 {
   return time_mono_ns();
 }
 
-// A deadline timeout_ns from now. A timeout of zero or less is already past.
 export fn grpc_deadline_after(timeout_ns: int64) -> int64 {
   var now: int64 = grpc_now_ns();
   if (timeout_ns <= 0) { return now; }
@@ -22,7 +17,7 @@ export fn grpc_deadline_after(timeout_ns: int64) -> int64 {
   return now + timeout_ns;
 }
 
-// Nanoseconds left; MAX for no deadline, 0 once it has passed.
+// Nanoseconds left. MAX for no deadline, 0 once it has passed.
 export fn grpc_deadline_left(deadline: int64) -> int64 {
   if (deadline == GRPC_NO_DEADLINE) { return MAX_I64; }
   var left: int64 = deadline - grpc_now_ns();
@@ -34,7 +29,6 @@ export fn grpc_deadline_passed(deadline: int64) -> bool {
   return deadline != GRPC_NO_DEADLINE && grpc_now_ns() >= deadline;
 }
 
-// The earlier of two deadlines, treating 0 as none.
 export fn grpc_deadline_min(a: int64, b: int64) -> int64 {
   if (a == GRPC_NO_DEADLINE) { return b; }
   if (b == GRPC_NO_DEADLINE) { return a; }
@@ -45,10 +39,8 @@ export fn grpc_deadline_min(a: int64, b: int64) -> int64 {
 const UNIT_NS: int64[6] = [1, 1000, 1000000, 1000000000, 60000000000, 3600000000000];
 const UNIT_CH: string = "numSMH";
 
-// Writes the grpc-timeout value for ns (8 bytes of room plus the unit, so
-// 9 bytes) into out and returns its length. It uses the finest unit that
-// fits in 8 digits, rounding up so the server never gets more time than
-// the client. Zero or less is written as "0n".
+// It uses the finest unit that fits in 8 digits, rounding up so the server never gets more
+// time than the client.
 export fn grpc_timeout_encode(ns: int64, out: uint8*) -> int64 {
   var v: int64 = ns;
   var unit: int32 = 0;
@@ -85,7 +77,6 @@ export fn grpc_timeout_encode(ns: int64, out: uint8*) -> int64 {
 }
 
 // Reads a grpc-timeout value into nanoseconds, or -1 if it is not valid.
-// Values past the int64 range saturate.
 export fn grpc_timeout_decode(s: string) -> int64 {
   var n: int64 = (int64)s.length;
   if (n < 2 || n > 9) { return -1; }
@@ -104,11 +95,8 @@ export fn grpc_timeout_decode(s: string) -> int64 {
   return v * UNIT_NS[unit];
 }
 
-// ---- cancellation -----------------------------------------------------------
-
-// A cancel signal. Cancelling a parent cancels every child that points at
-// it. Set once; reading it from another thread is safe because the flag
-// only ever goes from 0 to 1 after the code is stored.
+// Set once; reading it from another thread is safe because the flag only ever goes from 0
+// to 1 after the code is stored.
 export struct GrpcCancel {
   done: int32;
   code: int32;
@@ -121,14 +109,12 @@ export fn grpc_cancel_init(c: GrpcCancel*, parent: GrpcCancel*) {
   c->parent = parent;
 }
 
-// Cancels with a status code (usually CANCELLED). A second call does nothing.
 export fn grpc_cancel(c: GrpcCancel*, code: int32) {
   if (c->done != 0) { return; }
   c->code = code;
   c->done = 1;
 }
 
-// The code it was cancelled with, its own or an ancestor's, or GRPC_OK.
 export fn grpc_cancel_code(c: GrpcCancel*) -> int32 {
   var p: GrpcCancel* = c;
   while (p != 0) {
@@ -138,8 +124,7 @@ export fn grpc_cancel_code(c: GrpcCancel*) -> int32 {
   return GRPC_OK;
 }
 
-// The context of a call: its deadline and cancel signal. A child context
-// (a call made while handling another) never outlives its parent.
+// A child context (a call made while handling another) never outlives its parent.
 export struct GrpcContext {
   deadline: int64;
   cancel: GrpcCancel;
@@ -155,8 +140,8 @@ export fn grpc_ctx_child(ctx: GrpcContext*, parent: GrpcContext*, deadline: int6
   grpc_cancel_init(&ctx->cancel, &parent->cancel);
 }
 
-// GRPC_OK while the call may go on; otherwise the code to end it with
-// (CANCELLED or DEADLINE_EXCEEDED, or whatever code it was cancelled with).
+// GRPC_OK while the call may go on; otherwise the code to end it with (CANCELLED or
+// DEADLINE_EXCEEDED, or whatever code it was cancelled with).
 export fn grpc_ctx_err(ctx: GrpcContext*) -> int32 {
   var c: int32 = grpc_cancel_code(&ctx->cancel);
   if (c != GRPC_OK) { return c; }

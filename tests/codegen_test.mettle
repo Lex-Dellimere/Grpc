@@ -1,5 +1,5 @@
-// The generated stubs (tests/gen, from tests/proto/echo.proto) for all four
-// call kinds over the in-memory transport.
+// The generated stubs in tests/gen.
+
 import "grpc/grpc";
 import "gen/echo_grpc";
 import "tutil";
@@ -79,7 +79,6 @@ fn main() -> int32 {
   grpc_channel_init(&ch, grpc_mem_transport(&pipe.client), &copts);
   var o: GrpcCallOptions = grpc_call_options();
 
-  // Unary.
   var req: TEchoRequest;
   TEchoRequest_init(&req);
   req.text = "hello";
@@ -102,7 +101,6 @@ fn main() -> int32 {
   t_str("say message", st.message, "no such text");
   grpc_status_free(&st);
 
-  // Server streaming.
   req.text = "x";
   req.repeat = 12;
   var c: GrpcCall* = TEcho_Expand_start(&ch, &req, &o);
@@ -119,7 +117,6 @@ fn main() -> int32 {
   TEchoReply_free(&resp);
   grpc_call_free(c);
 
-  // Client streaming.
   c = TEcho_Collect_start(&ch, &o);
   for i in 0..9 {
     req.text = "abc";
@@ -133,7 +130,6 @@ fn main() -> int32 {
   TEchoReply_free(&resp);
   grpc_call_free(c);
 
-  // Bidirectional, with a map field.
   c = TEcho_Chat_start(&ch, &o);
   var e: TEchoRequest_CountsEntry;
   TEchoRequest_CountsEntry_init(&e);
@@ -156,13 +152,11 @@ fn main() -> int32 {
   TEchoReply_free(&resp);
   grpc_call_free(c);
 
-  // A method left 0 in the handlers answers UNIMPLEMENTED.
   h.Say = (fn(rawptr, GrpcCall*, TEchoRequest*, TEchoReply*) -> GrpcStatus)0;
   TEchoReply_init(&resp);
   st = TEcho_Say(&ch, &req, &resp, &buf, &o);
   t_eq("unimplemented", st.code, GRPC_UNIMPLEMENTED);
 
-  // Descriptors for reflection.
   var ds: string[4];
   t_eq("descriptors", TEcho_file_descriptors(&ds[0], 4), 2);
   t_ok("descriptor text", ds[0].length > 100);

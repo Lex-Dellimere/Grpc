@@ -1,5 +1,5 @@
-// The HTTP/2 headers of a gRPC call (doc/PROTOCOL-HTTP2.md): what a client
-// sends, what a server answers, and the trailers that carry the status.
+// The HTTP/2 headers of a gRPC call (doc/PROTOCOL-HTTP2.md).
+
 import "grpc/arena";
 import "std/hpack";
 import "grpc/status";
@@ -20,7 +20,6 @@ fn lower_eq(a: string, b: string) -> bool {
   return true;
 }
 
-// True for application/grpc and application/grpc+anything (also ;params).
 export fn grpc_content_type_ok(v: string) -> bool {
   var base: string = GRPC_CONTENT_TYPE;
   if (v.length < base.length) { return false; }
@@ -42,14 +41,13 @@ fn copy_str(a: GrpcArena*, p: uint8*, n: int64) -> string {
   return r;
 }
 
-// What a client puts on a new stream.
 export struct GrpcRequestHead {
-  path: string;          // "/pkg.Service/Method"
+  path: string;
   authority: string;
-  scheme: string;        // "http" or "https"
-  deadline: int64;       // GRPC_NO_DEADLINE or a monotonic time
-  send_enc: int32;       // grpc-encoding of the messages we send
-  user_agent: string;    // put before the library's own; may be empty
+  scheme: string;
+  deadline: int64;
+  send_enc: int32;
+  user_agent: string;
 }
 
 export fn grpc_request_headers(h: GrpcRequestHead*, md: GrpcMetadata*, out: GrpcHeaderList*) {
@@ -76,23 +74,19 @@ export fn grpc_request_headers(h: GrpcRequestHead*, md: GrpcMetadata*, out: Grpc
   grpc_md_to_headers(md, out);
 }
 
-// What a server reads from request headers.
 export struct GrpcRequestInfo {
   path: string;
   authority: string;
   deadline: int64;
-  recv_enc: int32;        // -1: an encoding we do not support
+  recv_enc: int32;
   recv_enc_name: string;
-  accept: string;         // the client's grpc-accept-encoding
-  prev_attempts: int32;   // grpc-previous-rpc-attempts (gRFC A6), 0 if none
-  http_status: int32;     // 0 if fine, else answer with this HTTP status and no gRPC
-  code: int32;            // GRPC_OK, or the status to end the call with at once
+  accept: string;
+  prev_attempts: int32;  // grpc-previous-rpc-attempts (gRFC A6), 0 if none
+  http_status: int32;
+  code: int32;
   message: string;
 }
 
-// Reads request headers into info and md (custom metadata). Problems are
-// reported in info: http_status for requests that are not gRPC at all
-// (wrong method or content type), code for gRPC-level errors.
 export fn grpc_request_parse(hs: HpackHeader*, n: int64, md: GrpcMetadata*, info: GrpcRequestInfo*) {
   var hmethod: string;
   var ctype: string;
@@ -172,14 +166,12 @@ export fn grpc_response_headers(send_enc: int32, md: GrpcMetadata*, out: GrpcHea
   grpc_md_to_headers(md, out);
 }
 
-// Trailers. With trailers_only the :status and content-type go first, for
-// a response that sends no headers or messages before its status.
 export fn grpc_trailers(st: GrpcStatus*, md: GrpcMetadata*, trailers_only: bool, out: GrpcHeaderList*) {
   if (trailers_only) {
     grpc_hl_add(out, ":status", "200");
     grpc_hl_add(out, "content-type", GRPC_CONTENT_TYPE);
-    // doc/compression.md: an UNIMPLEMENTED for an unknown encoding must say
-    // which ones the server takes; harmless on every other status.
+    // doc/compression.md: an UNIMPLEMENTED for an unknown encoding must say which ones the
+    // server takes; harmless on every other status.
     grpc_hl_add(out, "grpc-accept-encoding", GRPC_ACCEPT_ENCODING);
   }
   var code: int32 = st->code;
@@ -207,7 +199,6 @@ export fn grpc_trailers(st: GrpcStatus*, md: GrpcMetadata*, trailers_only: bool,
   grpc_md_to_headers(md, out);
 }
 
-// A plain HTTP answer for a request that is not gRPC (405, 415).
 export fn grpc_http_error_headers(http_status: int32, out: GrpcHeaderList*) {
   if (http_status == 405) {
     grpc_hl_add(out, ":status", "405");
@@ -217,19 +208,17 @@ export fn grpc_http_error_headers(http_status: int32, out: GrpcHeaderList*) {
   grpc_hl_add(out, "content-type", "text/plain");
 }
 
-// What a client reads from response headers or trailers.
 export struct GrpcResponseInfo {
   http_status: int32;
-  is_grpc: bool;          // content-type was application/grpc...
-  recv_enc: int32;        // -1: an encoding we do not support
+  is_grpc: bool;
+  recv_enc: int32;
   accept: string;
-  has_status: bool;       // grpc-status was present (trailers, or trailers-only)
+  has_status: bool;
   code: int32;
   message: string;
-  details: string;        // raw google.rpc.Status bytes
+  details: string;
 }
 
-// Reads a HEADERS block from the server. md gets custom metadata.
 export fn grpc_response_parse(a: GrpcArena*, hs: HpackHeader*, n: int64, md: GrpcMetadata*, info: GrpcResponseInfo*) {
   for i in 0..n {
     var name: string = hs[i].name;

@@ -1,11 +1,5 @@
-// The server reflection service, grpc.reflection.v1.ServerReflection
-// (grpc/grpc doc/server-reflection.md), also answered on the older
-// grpc.reflection.v1alpha path, which has the same messages. Tools such as
-// grpcurl use it to find services and message types at run time.
-//
-// Files come from the generated <Service>_file_descriptors functions:
-//   grpc_reflection_add(&r, &Greeter_file_descriptors);
-// Extension queries are answered NOT_FOUND (this library has no extensions).
+// The server reflection service, grpc.reflection.v1.ServerReflection.
+
 import "std/mem";
 import "codec/core/list";
 import "codec/core/status";
@@ -21,7 +15,7 @@ export const GRPC_REFLECTION_V1ALPHA_PATH: string = "/grpc.reflection.v1alpha.Se
 
 struct ReflFile {
   name: string;
-  bytes: string;             // the serialized FileDescriptorProto
+  bytes: string;
   deps: CodecList<string>;
   symbols: CodecList<string>;
 }
@@ -61,8 +55,6 @@ fn find_file(r: GrpcReflection*, name: string) -> int64 {
   return -1;
 }
 
-// Adds one descriptor (base64 of a FileDescriptorProto). False if it does
-// not decode.
 export fn grpc_reflection_add_file(r: GrpcReflection*, b64: string) -> bool {
   var p: uint8* = (uint8*)malloc((int64)b64.length + 4);
   var n: int64 = grpc_b64_decode(b64.chars, (int64)b64.length, p);
@@ -103,7 +95,6 @@ export fn grpc_reflection_add_file(r: GrpcReflection*, b64: string) -> bool {
   return true;
 }
 
-// Adds every descriptor a generated <Service>_file_descriptors gives.
 export fn grpc_reflection_add(r: GrpcReflection*, fds: fn(string*, int64) -> int64) -> bool {
   var list: string[64];
   var n: int64 = fds(&list[0], 64);
@@ -115,9 +106,6 @@ export fn grpc_reflection_add(r: GrpcReflection*, fds: fn(string*, int64) -> int
   return ok;
 }
 
-// ---- answering ------------------------------------------------------------------
-
-// Adds file fi and everything it depends on to out, each once.
 fn collect(r: GrpcReflection*, fi: int64, seen: bool*, out: GrpcPbFileDescriptorResponse*) {
   if (seen[fi]) { return; }
   seen[fi] = true;
@@ -210,8 +198,7 @@ export fn grpc_reflection_init(r: GrpcReflection*) {
   grpc_reflection_add(r, &GrpcPbServerReflection_file_descriptors);
 }
 
-// Adds the service to a server (both the v1 and v1alpha paths). r must
-// outlive the server.
+// Adds the service to a server (both the v1 and v1alpha paths). r must outlive the server.
 export fn grpc_reflection_register(r: GrpcReflection*, s: GrpcServer*) {
   GrpcPbServerReflection_register(s, &r->handlers);
   var d: GrpcMethodDesc* = grpc_server_find(s, GrpcPbServerReflection_ServerReflectionInfo_PATH);

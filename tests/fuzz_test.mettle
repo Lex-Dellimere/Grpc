@@ -1,5 +1,5 @@
-// Fuzzing: random header blocks into the header parsers, and random
-// events into a server and into a client call. Nothing may crash or hang.
+// Fuzzing: random header blocks into the header parsers.
+
 import "grpc/grpc";
 import "tutil";
 import "std/mem";
@@ -40,7 +40,6 @@ fn rand_headers(a: GrpcArena*, hs: HpackHeader*, max: int64) -> int64 {
   return n;
 }
 
-// Server side: random events from a raw client end.
 var g_server_msgs: int64 = 0;
 
 fn any_msg(u: rawptr, c: GrpcCall*, m: GrpcBytes*) {
@@ -57,7 +56,6 @@ fn any_cancel(u: rawptr, c: GrpcCall*) {
   grpc_srv_finish(c, grpc_status(GRPC_CANCELLED, ""));
 }
 
-// Client side: the idle hook plays a broken server.
 struct Bad {
   t: GrpcTransport;
   a: GrpcArena*;
@@ -111,7 +109,6 @@ fn main() -> int32 {
   }
   t_ok("header parsers survived", true);
 
-  // A server fed random events.
   var sopts: GrpcServerOptions;
   sopts.max_recv = 1000;
   var srv: GrpcServer;

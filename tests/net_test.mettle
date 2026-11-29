@@ -1,5 +1,5 @@
-// Over real sockets: a server thread and a client on loopback, through
-// std/h2conn. Large messages cross the HTTP/2 flow-control windows.
+// Over real sockets: a server thread and a client on loopback, through std/h2conn.
+
 import "grpc/grpc";
 import "tutil";
 import "std/mem";
@@ -24,13 +24,12 @@ fn echo_msg(u: rawptr, c: GrpcCall*, m: GrpcBytes*) {
     }
     return;
   }
-  if (m->len == 4 && m->data[0] == 104) { return; }   // "hang": never answers
+  if (m->len == 4 && m->data[0] == 104) { return; }  // "hang": never answers
   grpc_srv_send(c, *m);
 }
 
 fn echo_close(u: rawptr, c: GrpcCall*) {
   if (c->ending) { return; }
-  // A unary that sent nothing is the "hang" request: leave it for the deadline.
   if (c->kind == GRPC_UNARY && !c->sent_headers) { return; }
   grpc_srv_finish(c, grpc_status(GRPC_OK, ""));
 }
@@ -98,7 +97,6 @@ fn main() -> int32 {
   t_ok("unary body", out.len == 5 && out.data[0] == 104 && out.data[4] == 111);
   if (out.data != 0) { free(out.data); }
 
-  // 3 MB each way: far past the 64 KiB windows.
   var n: int64 = 3000000;
   var big: uint8* = (uint8*)malloc(n);
   for i in 0..n { big[i] = (uint8)((i * 31 + i / 1000) & 255); }
@@ -112,7 +110,6 @@ fn main() -> int32 {
   t_ok("big same", same);
   if (out.data != 0) { free(out.data); }
 
-  // Server streaming: 5000 small messages.
   var c: GrpcCall* = grpc_call_start(&ch, "/t.E/Stream", GRPC_SERVER_STREAMING, &o);
   grpc_call_send(c, grpc_bytes("abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwx"));
   grpc_call_close_send(c);
@@ -130,7 +127,6 @@ fn main() -> int32 {
   t_eq("stream ok", grpc_call_finish(c).code, GRPC_OK);
   grpc_call_free(c);
 
-  // Bidi ping-pong.
   c = grpc_call_start(&ch, "/t.E/Bidi", GRPC_BIDI_STREAMING, &o);
   var pp: bool = true;
   for i in 0..200 {
@@ -148,7 +144,6 @@ fn main() -> int32 {
   st = grpc_unary(&ch, "/t.E/Unary", grpc_bytes("hang"), &out, &dl);
   t_eq("deadline", st.code, GRPC_DEADLINE_EXCEEDED);
 
-  // Unknown method, and the connection still works afterwards.
   st = grpc_unary(&ch, "/t.E/Nope", grpc_bytes("x"), &out, &o);
   t_eq("unimplemented", st.code, GRPC_UNIMPLEMENTED);
   st = grpc_unary(&ch, "/t.E/Unary", grpc_bytes("again"), &out, &o);

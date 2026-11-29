@@ -1,4 +1,5 @@
 // Metadata keys and values, base64, and the deadline helpers.
+
 import "grpc/metadata";
 import "grpc/deadline";
 import "grpc/status";
@@ -79,7 +80,6 @@ fn main() -> int32 {
   t_eq("set", grpc_md_set(&back, "k-bin", "z"), GRPC_MD_OK);
   t_eq("set count", grpc_md_count(&back, "k-bin"), 1);
 
-  // grpc-timeout.
   t_str("t 0", timeout(0), "0n");
   t_str("t 1s", timeout(1000000000), "1000000u");
   t_str("t 99ms", timeout(99999999), "99999999n");
@@ -95,7 +95,6 @@ fn main() -> int32 {
   t_eq("d bad unit", grpc_timeout_decode("10x"), -1);
   t_eq("d empty", grpc_timeout_decode(""), -1);
   t_eq("d saturate", grpc_timeout_decode("99999999H"), 9223372036854775807);
-  // Round trip: decode(encode(x)) >= x and close to it.
   t_seed(7);
   for i in 0..2000 {
     var ns: int64 = (int64)(t_rand() >> 20);
@@ -104,7 +103,6 @@ fn main() -> int32 {
     t_ok("rt close {ns}", back_ns - ns <= ns / 10000 + 1);
   }
 
-  // Contexts.
   var root: GrpcContext;
   grpc_ctx_init(&root, GRPC_NO_DEADLINE);
   t_eq("root ok", grpc_ctx_err(&root), GRPC_OK);

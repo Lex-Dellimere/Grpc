@@ -1,4 +1,5 @@
 // Rich error details: pack, carry, unpack.
+
 import "grpc/errors";
 import "grpc/status";
 import "grpc/gen/google/protobuf/any_pb";
@@ -35,7 +36,6 @@ fn main() -> int32 {
   t_str("reason", back.reason, "QUOTA");
   t_str("domain", back.domain, "example.com");
 
-  // A code mismatch means the details are ignored.
   var other: GrpcStatus = st;
   other.code = GRPC_INTERNAL;
   var pb2: GrpcPbStatus;

@@ -1,9 +1,5 @@
 // A small JSON parser (RFC 8259) that builds a tree in an arena.
-//
-// Used for service configs. Strings are unescaped to UTF-8, numbers are
-// float64 (integers up to 2^53 are exact), nesting is limited to 64
-// levels, and no input can make the parser read past the end of the text.
-// Bytes outside the escapes are not checked for UTF-8.
+
 import "std/mem";
 import "grpc/arena";
 
@@ -14,8 +10,6 @@ export const GRPC_JSON_STRING = 3;
 export const GRPC_JSON_ARRAY = 4;
 export const GRPC_JSON_OBJECT = 5;
 
-// One value. Arrays use items[0..count). Objects use keys[i] and items[i],
-// in document order (a repeated key keeps both entries).
 export struct GrpcJson {
   kind: int32;
   b: bool;
@@ -38,7 +32,6 @@ struct JsonParser {
   at: int64;
 }
 
-// Records the first error, at the current position.
 fn jp_fail(p: JsonParser*, msg: string) -> bool {
   if (!p->failed) {
     p->failed = true;
@@ -48,7 +41,6 @@ fn jp_fail(p: JsonParser*, msg: string) -> bool {
   return false;
 }
 
-// The byte at pos, or -1 at the end.
 fn jp_peek(p: JsonParser*) -> int32 {
   if (p->pos >= p->n) { return -1; }
   return (int32)p->s.chars[p->pos];
@@ -72,7 +64,6 @@ fn jp_hex(c: uint8) -> int32 {
   return -1;
 }
 
-// Four hex digits at s[i..i+4), or -1. The caller checks i + 4 <= n.
 fn jp_hex4(s: string, i: int64) -> int32 {
   var v: int32 = 0;
   for k in 0..4 {
@@ -83,7 +74,6 @@ fn jp_hex4(s: string, i: int64) -> int32 {
   return v;
 }
 
-// The byte a one-letter escape stands for, or -1.
 fn jp_simple_escape(c: uint8) -> int32 {
   if (c == 34) { return 34; }
   if (c == 92) { return 92; }
@@ -96,7 +86,6 @@ fn jp_simple_escape(c: uint8) -> int32 {
   return -1;
 }
 
-// Writes code point cp as UTF-8 at buf[o]; returns the new offset.
 fn jp_put_utf8(buf: uint8*, o: int64, cp: int32) -> int64 {
   var at: int64 = o;
   if (cp < 0x80) {
@@ -121,12 +110,10 @@ fn jp_put_utf8(buf: uint8*, o: int64, cp: int32) -> int64 {
   return at + 4;
 }
 
-// Parses the string at pos (on the opening quote) into out.
 fn jp_string(p: JsonParser*, out: string*) -> bool {
   var start: int64 = p->pos + 1;
   var end: int64 = -1;
   var i: int64 = start;
-  // First find the closing quote; an escape hides the byte after it.
   while (i < p->n) {
     var c: uint8 = p->s.chars[i];
     if (c == 34) {
@@ -154,7 +141,6 @@ fn jp_string(p: JsonParser*, out: string*) -> bool {
       o = o + 1;
       i = i + 1;
     } else {
-      // i + 1 < end here: the scan above skipped the byte after a backslash.
       var e: uint8 = p->s.chars[i + 1];
       var simple: int32 = jp_simple_escape(e);
       if (simple >= 0) {
@@ -207,8 +193,7 @@ const POW10: float64[23] = [
   1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22
 ];
 
-// Parses a number per the RFC grammar. The first 18 significant digits
-// are kept; the rest only move the exponent.
+// Parses a number per the RFC grammar.
 fn jp_number(p: JsonParser*, out: GrpcJson*) -> bool {
   var start: int64 = p->pos;
   var neg: bool = false;
@@ -301,7 +286,6 @@ fn jp_number(p: JsonParser*, out: GrpcJson*) -> bool {
   return true;
 }
 
-// Matches an exact word (true, false, null) at pos.
 fn jp_word(p: JsonParser*, w: string) -> bool {
   var len: int64 = (int64)w.length;
   if (p->pos + len > p->n) { return jp_fail(p, "bad literal"); }
@@ -444,7 +428,6 @@ fn jp_value(p: JsonParser*, out: GrpcJson*, depth: int32) -> bool {
   return jp_fail(p, "unexpected character");
 }
 
-// The error text, "json: <what> at byte <offset>", copied into the arena.
 fn jp_error(p: JsonParser*) -> string {
   var m: string = "json: {p->msg} at byte {p->at}";
   var buf: uint8* = (uint8*)grpc_arena_alloc(p->a, (int64)m.length + 1);
@@ -456,8 +439,7 @@ fn jp_error(p: JsonParser*) -> string {
   return r;
 }
 
-// Parses text into a tree allocated from a. Returns "" and sets *out on
-// success; otherwise returns the error and sets *out to 0.
+// Returns "" and sets *out on success; otherwise returns the error and sets *out to 0.
 export fn grpc_json_parse(a: GrpcArena*, text: string, out: GrpcJson**) -> string {
   *out = (GrpcJson*)0;
   var p: JsonParser;
@@ -475,8 +457,6 @@ export fn grpc_json_parse(a: GrpcArena*, text: string, out: GrpcJson**) -> strin
   return "";
 }
 
-// The first value stored under key in an object, or 0 if o is 0, is not
-// an object, or has no such key.
 export fn grpc_json_get(o: GrpcJson*, key: string) -> GrpcJson* {
   if (o == 0 || o->kind != GRPC_JSON_OBJECT) { return (GrpcJson*)0; }
   for i in 0..o->count {

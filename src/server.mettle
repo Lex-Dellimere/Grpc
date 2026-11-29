@@ -1,19 +1,5 @@
 // The server: a method table, and connections that run calls on it.
-//
-// Handlers are callbacks, so one thread can serve many streams: a method
-// gets on_start, on_message for each request, on_half_close when the
-// client is done sending, and on_cancel if the call ends early (client
-// cancel, deadline, lost connection). A handler answers with grpc_srv_send
-// and ends the call with grpc_srv_finish, at any time and from any of its
-// callbacks. Sends never block: what the transport cannot take yet is
-// queued and written as flow control allows.
-//
-// Every call a handler has seen must be finished with grpc_srv_finish
-// exactly once, also after on_cancel; until then the call stays allocated.
-//
-// Unary and server-streaming methods get their one request at half-close:
-// on_message then on_half_close. Zero or two requests end the call with
-// INTERNAL, as grpc-java does.
+
 import "std/mem";
 import "grpc/arena";
 import "std/hpack";
@@ -28,8 +14,8 @@ import "grpc/wire";
 import "grpc/call";
 
 export struct GrpcMethodDesc {
-  path: string;                 // "/pkg.Service/Method"
-  kind: int32;                  // GRPC_UNARY ... GRPC_BIDI_STREAMING
+  path: string;
+  kind: int32;
   user: rawptr;
   on_start: fn(rawptr, GrpcCall*) -> void;
   on_message: fn(rawptr, GrpcCall*, GrpcBytes*) -> void;
@@ -38,18 +24,18 @@ export struct GrpcMethodDesc {
 }
 
 export struct GrpcServerOptions {
-  max_recv: int64;              // 0: 4 MiB
-  max_send: int64;              // 0: no limit (2 GiB)
-  send_enc: int32;              // compress responses with this when the client accepts it
+  max_recv: int64;
+  max_send: int64;
+  send_enc: int32;
   interceptors: GrpcInterceptor*;
   ninterceptors: int64;
-  keepalive_time_ns: int64;     // server pings after this much quiet; 0 off
-  keepalive_timeout_ns: int64;  // 0: 20 s
-  min_ping_interval_ns: int64;  // pings closer than this are strikes; 0: 5 min
-  permit_without_calls: bool;   // allow client pings with no calls open
-  max_conn_idle_ns: int64;      // GOAWAY after this long with no calls; 0 off
-  max_conn_age_ns: int64;       // GOAWAY after this long, +-10% jitter; 0 off
-  max_conn_age_grace_ns: int64; // then close after this long; 0: wait for the calls
+  keepalive_time_ns: int64;
+  keepalive_timeout_ns: int64;
+  min_ping_interval_ns: int64;
+  permit_without_calls: bool;
+  max_conn_idle_ns: int64;
+  max_conn_age_ns: int64;
+  max_conn_age_grace_ns: int64;
 }
 
 export struct GrpcServer {
@@ -76,7 +62,7 @@ export struct GrpcServerConn {
   ping_out: bool;
   ping_sent: int64;
   last_activity: int64;
-  dead: GrpcCall**;             // finished calls, freed at the next step
+  dead: GrpcCall**;
   ndead: int64;
   dcap: int64;
 }
@@ -89,7 +75,6 @@ export fn grpc_server_init(s: GrpcServer*, opts: GrpcServerOptions*) {
   if (s->opts.min_ping_interval_ns <= 0) { s->opts.min_ping_interval_ns = 300000000000; }
 }
 
-// Adds a method (copied). A second method with the same path replaces the first.
 export fn grpc_server_add(s: GrpcServer*, d: GrpcMethodDesc*) {
   for i in 0..s->nmethods {
     if (s->methods[i].path == d->path) {
@@ -163,7 +148,6 @@ fn find_call(sc: GrpcServerConn*, stream: int64) -> GrpcCall* {
   return (GrpcCall*)0;
 }
 
-// Queues a call to be freed once nothing on the stack can still use it.
 fn bury(sc: GrpcServerConn*, c: GrpcCall*) {
   if (sc->ndead == sc->dcap) {
     var ncap: int64 = sc->dcap * 2;
@@ -183,7 +167,6 @@ fn reap(sc: GrpcServerConn*) {
   sc->ndead = 0;
 }
 
-// Drops the call from the stream table; frees it unless a handler still holds it.
 fn retire(sc: GrpcServerConn*, c: GrpcCall*) {
   var w: int64 = 0;
   for i in 0..sc->ncalls {
@@ -196,7 +179,6 @@ fn retire(sc: GrpcServerConn*, c: GrpcCall*) {
   if (sc->ncalls == 0) { sc->idle_since = grpc_now_ns(); }
   c->stream = 0;
   c->done = true;
-  // c->user_held: a handler saw the call and has not finished it.
   if (!c->begun || c->ending) { bury(sc, c); }
 }
 
@@ -223,7 +205,6 @@ fn send_headers_now(sc: GrpcServerConn*, c: GrpcCall*) {
   grpc_arena_free(a);
 }
 
-// Writes queued bytes, then the trailers once everything is out.
 fn flush(sc: GrpcServerConn*, c: GrpcCall*) {
   if (c->stream == 0 || c->done) { return; }
   while (c->out_off < c->out.len) {
@@ -250,17 +231,12 @@ fn flush(sc: GrpcServerConn*, c: GrpcCall*) {
   }
 }
 
-// ---- the handler API ----------------------------------------------------------------
-
-// Sends the response headers (with grpc_call_md(c)) now, before any message.
 export fn grpc_srv_send_headers(c: GrpcCall*) -> int32 {
   if (c->done || c->ending || c->cancelled) { return GRPC_CANCELLED; }
   send_headers_now(conn(c), c);
   return GRPC_OK;
 }
 
-// Queues one response message. Returns GRPC_OK, or CANCELLED if the call
-// is over (stop sending), or the code the call was ended with.
 export fn grpc_srv_send(c: GrpcCall*, msg: GrpcBytes) -> int32 {
   if (c->done || c->ending || c->cancelled) { return GRPC_CANCELLED; }
   var sc: GrpcServerConn* = conn(c);
@@ -285,26 +261,20 @@ export fn grpc_srv_send(c: GrpcCall*, msg: GrpcBytes) -> int32 {
   return GRPC_OK;
 }
 
-// Turns compression of the next responses on or off. It takes effect only
-// when the server has a send_enc the client accepts; the default is on.
 export fn grpc_srv_compress(c: GrpcCall*, on: bool) {
   if (on) { c->compress_pref = 1; } else { c->compress_pref = 0; }
   if (c->sent_headers) { c->compress = on && c->send_enc != GRPC_ENC_IDENTITY; }
 }
 
-// Bytes queued but not yet taken by the transport; a handler streaming a
-// lot can wait for this to fall before sending more.
 export fn grpc_srv_pending(c: GrpcCall*) -> int64 {
   return c->out.len - c->out_off;
 }
 
-// Ends the call with st. Interceptors' on_close may change st first.
 // The call must not be used after this.
 export fn grpc_srv_finish(c: GrpcCall*, st: GrpcStatus) {
   if (c->ending) { return; }
   c->ending = true;
   if (c->done || c->stream == 0) {
-    // Already gone (cancelled); the handler is done with it now.
     bury(conn(c), c);
     return;
   }
@@ -316,9 +286,6 @@ export fn grpc_srv_finish(c: GrpcCall*, st: GrpcStatus) {
   flush(conn(c), c);
 }
 
-// ---- events -----------------------------------------------------------------------
-
-// The call ended without the handler finishing it.
 fn cancel_call(sc: GrpcServerConn*, c: GrpcCall*, code: int32, msg: string) {
   if (c->cancelled) { return; }
   c->cancelled = true;
@@ -331,7 +298,6 @@ fn cancel_call(sc: GrpcServerConn*, c: GrpcCall*, code: int32, msg: string) {
   if (held && d != 0 && d->on_cancel != 0) { d->on_cancel(d->user, c); }
 }
 
-// Ends a call before a handler saw it.
 fn reject(sc: GrpcServerConn*, c: GrpcCall*, code: int32, msg: string) {
   c->begun = false;
   c->ending = false;
@@ -505,9 +471,8 @@ fn handle_event(sc: GrpcServerConn*, ev: GrpcTEvent*) {
   }
 }
 
-// gRFC A8 server enforcement: pings closer together than the minimum
-// interval (or any ping with no calls, unless permitted) are strikes; past
-// two strikes the server says GOAWAY ENHANCE_YOUR_CALM "too_many_pings".
+// gRFC A8 server enforcement: pings closer together than the minimum interval (or any ping
+// with no calls, unless permitted) are strikes.
 fn on_ping(sc: GrpcServerConn*) {
   var now: int64 = grpc_now_ns();
   var o: GrpcServerOptions* = &sc->srv->opts;
@@ -545,7 +510,6 @@ fn tick(sc: GrpcServerConn*) -> int64 {
     var c: GrpcCall* = sc->calls[i];
     var n: int64 = sc->ncalls;
     if (grpc_deadline_passed(c->ctx.deadline) && !c->ending) {
-      // Tell the client, then let the handler know.
       var a: GrpcArena* = grpc_arena_new();
       var hl: GrpcHeaderList;
       grpc_hl_init(&hl, a);
@@ -586,7 +550,6 @@ fn tick(sc: GrpcServerConn*) -> int64 {
     }
     if (grace > 0) { next = grpc_deadline_min(next, sc->goaway_at + grace); }
   }
-  // Server keepalive pings.
   if (o->keepalive_time_ns > 0 && !sc->closed) {
     if (sc->ping_out) {
       if (now - sc->ping_sent >= o->keepalive_timeout_ns) {
@@ -607,9 +570,7 @@ fn tick(sc: GrpcServerConn*) -> int64 {
   return next;
 }
 
-// Handles one event, waiting up to timeout_ns (0: no wait, below 0: until
-// something happens). Returns 1 if it handled one, 0 if not, -1 once the
-// connection is closed.
+// Returns 1 if it handled one, 0 if not, -1 once the connection is closed.
 export fn grpc_server_conn_step(sc: GrpcServerConn*, timeout_ns: int64) -> int32 {
   reap(sc);
   if (sc->closed) { return -1; }
@@ -632,17 +593,14 @@ export fn grpc_server_conn_step(sc: GrpcServerConn*, timeout_ns: int64) -> int32
   return 1;
 }
 
-// Handles everything that is ready without waiting.
 export fn grpc_server_conn_poll(sc: GrpcServerConn*) {
   while (grpc_server_conn_step(sc, 0) > 0) { }
 }
 
-// Serves until the connection closes.
 export fn grpc_server_conn_serve(sc: GrpcServerConn*) {
   while (grpc_server_conn_step(sc, -1) >= 0) { }
 }
 
-// Graceful shutdown: GOAWAY, finish the calls already running, then close.
 export fn grpc_server_conn_shutdown(sc: GrpcServerConn*) {
   if (sc->going_away || sc->closed) { return; }
   sc->going_away = true;
