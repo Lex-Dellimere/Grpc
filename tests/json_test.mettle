@@ -1,4 +1,4 @@
-// The JSON parser: every value kind, escapes, numbers, errors, depth, fuzzing.
+// the JSON parser: every value kind, escapes, numbers, errors, depth, fuzzing.
 
 import "grpc/json";
 import "tutil";
@@ -94,7 +94,7 @@ fn close_to(got: float64, want: float64) -> bool {
   return d <= m * 1e-14;
 }
 
-// The input must either parse or fail; it must never crash.
+// the input must parse or fail, and never crash.
 fn survive(a: GrpcArena*, s: string) -> int32 {
   var out: GrpcJson* = (GrpcJson*)0;
   var e: string = grpc_json_parse(a, s, &out);
@@ -197,7 +197,11 @@ fn main() -> int32 {
   t_str("esc u 2 bytes", str_of(a, "\"\\u00e9\""), bs(a, 2, 0xc3, 0xa9, 0, 0));
   t_str("esc u 3 bytes", str_of(a, "\"\\u20AC\""), bs(a, 3, 0xe2, 0x82, 0xac, 0));
   t_str("esc u upper hex", str_of(a, "\"\\u00E9\""), bs(a, 2, 0xc3, 0xa9, 0, 0));
-  t_str("raw utf8 kept", str_of(a, "\"" + bs(a, 2, 0xc3, 0xa9, 0, 0) + "\""), bs(a, 2, 0xc3, 0xa9, 0, 0));
+  t_str(
+    "raw utf8 kept",
+    str_of(a, "\"" + bs(a, 2, 0xc3, 0xa9, 0, 0) + "\""),
+    bs(a, 2, 0xc3, 0xa9, 0, 0)
+  );
   t_str("plain", str_of(a, "\"hello world\""), "hello world");
   var z: string = str_of(a, "\"\\u0000\"");
   t_eq("esc u0000 length", (int64)z.length, 1);
@@ -241,7 +245,10 @@ fn main() -> int32 {
   t_ok("n 0e5", num(a, "0e5") == 0.0);
   t_ok("n 0.0", num(a, "0.0") == 0.0);
   t_ok("n 30 digits", close_to(num(a, "123456789012345678901234567890"), 1.2345678901234568e29));
-  t_ok("n long fraction", close_to(num(a, "3.14159265358979323846264338327950288"), 3.141592653589793));
+  t_ok(
+    "n long fraction",
+    close_to(num(a, "3.14159265358979323846264338327950288"), 3.141592653589793)
+  );
   t_ok("n 1e308", close_to(num(a, "1e308"), 1e308));
   t_ok("n tiny is 0", num(a, "1e-999") == 0.0);
   t_ok("n huge exponent digits", num(a, "0e999999999999999999999") == 0.0);
@@ -267,7 +274,11 @@ fn main() -> int32 {
   t_str("err unterminated", perr(a, "\"abc"), "json: unterminated string at byte 4");
   t_str("err backslash end", perr(a, "\"abc\\"), "json: unterminated string at byte 5");
   t_str("err escaped quote end", perr(a, "\"abc\\\""), "json: unterminated string at byte 6");
-  t_str("err newline in string", perr(a, "\"a\nb\""), "json: control character in string at byte 2");
+  t_str(
+    "err newline in string",
+    perr(a, "\"a\nb\""),
+    "json: control character in string at byte 2"
+  );
   t_str("err nul in string", perr(a, "\"a\0b\""), "json: control character in string at byte 2");
   t_str("err tab in string", perr(a, "\"\t\""), "json: control character in string at byte 1");
   t_str("err bad escape", perr(a, "\"\\x\""), "json: bad escape at byte 1");
@@ -293,7 +304,11 @@ fn main() -> int32 {
   t_str("err inf", perr(a, "Infinity"), "json: unexpected character at byte 0");
   t_str("err nan", perr(a, "NaN"), "json: unexpected character at byte 0");
   t_str("err out of range", perr(a, "1e999"), "json: number out of range at byte 0");
-  t_str("err out of range digits", perr(a, "[1" + zeros(a, 400) + "]"), "json: number out of range at byte 1");
+  t_str(
+    "err out of range digits",
+    perr(a, "[1" + zeros(a, 400) + "]"),
+    "json: number out of range at byte 1"
+  );
   t_str("err tru", perr(a, "tru"), "json: bad literal at byte 0");
   t_str("err nul", perr(a, "nul"), "json: bad literal at byte 0");
   t_str("err True", perr(a, "True"), "json: unexpected character at byte 0");
@@ -302,7 +317,11 @@ fn main() -> int32 {
   t_str("err comment", perr(a, "// x\n1"), "json: unexpected character at byte 0");
   t_str("err in nested", perr(a, "{{\"a\":[1,{{\"b\":tru}]}"), "json: bad literal at byte 13");
   t_str("err nbsp", perr(a, bs(a, 3, 0xc2, 0xa0, 49, 0)), "json: unexpected character at byte 0");
-  t_str("err form feed ws", perr(a, bs(a, 2, 12, 49, 0, 0)), "json: unexpected character at byte 0");
+  t_str(
+    "err form feed ws",
+    perr(a, bs(a, 2, 12, 49, 0, 0)),
+    "json: unexpected character at byte 0"
+  );
   t_str("err ok", perr(a, "[]"), "ok");
 
   t_ok("depth 64 arrays", pok(a, nest(a, 64, false)) != 0);
@@ -389,7 +408,7 @@ fn main() -> int32 {
   t_ok("fuzz mutate rejects some", mut_bad > 500);
   t_ok("fuzz mutate accepts some", mut_ok > 50);
 
-  // Every prefix of the valid document fails (it is one object), and never reads past the
+  // every prefix of the valid document fails (it is one object), and never reads past the
   // end.
   var prefix_ok: int32 = 0;
   for n in 0..dl {

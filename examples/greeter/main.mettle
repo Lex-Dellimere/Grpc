@@ -1,4 +1,4 @@
-// The greeter.
+// the greeter.
 
 import "std/io";
 import "std/mem";

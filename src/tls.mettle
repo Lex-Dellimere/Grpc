@@ -62,21 +62,38 @@ fn start(t: GrpcH2*, s: MtlsStream*, is_server: bool) -> int32 {
   return GRPC_TLS_OK;
 }
 
-// Connects to host:port and runs the TLS handshake, checking the server's certificate
+// connects to host:port and runs the TLS handshake, checking the server's certificate
 // against host. s must live as long as t.
-export fn grpc_tls_dial(t: GrpcH2*, s: MtlsStream*, host: string, port: int32, cfg: MtlsConfig*, timeout_ms: int64) -> int32 {
+export fn grpc_tls_dial(
+  t: GrpcH2*,
+  s: MtlsStream*,
+  host: string,
+  port: int32,
+  cfg: MtlsConfig*,
+  timeout_ms: int64
+) -> int32 {
   has_h2(cfg);
   if (mtls_dial(s, host, port, cfg, timeout_ms) != MTLS_OK) { return GRPC_TLS_E_CONNECT; }
   return start(t, s, false);
 }
 
-export fn grpc_tls_dial_name(t: GrpcH2*, s: MtlsStream*, host: string, port: int32, server_name: string, cfg: MtlsConfig*, timeout_ms: int64) -> int32 {
+export fn grpc_tls_dial_name(
+  t: GrpcH2*,
+  s: MtlsStream*,
+  host: string,
+  port: int32,
+  server_name: string,
+  cfg: MtlsConfig*,
+  timeout_ms: int64
+) -> int32 {
   has_h2(cfg);
-  if (mtls_dial_name(s, host, port, server_name, cfg, timeout_ms) != MTLS_OK) { return GRPC_TLS_E_CONNECT; }
+  if (mtls_dial_name(s, host, port, server_name, cfg, timeout_ms) != MTLS_OK) {
+    return GRPC_TLS_E_CONNECT;
+  }
   return start(t, s, false);
 }
 
-// Runs the server side of the handshake on an accepted socket, which s then owns.
+// runs the server side of the handshake on an accepted socket, which s then owns.
 export fn grpc_tls_accept(t: GrpcH2*, s: MtlsStream*, fd: int64, cfg: MtlsConfig*) -> int32 {
   has_h2(cfg);
   if (mtls_stream_server(s, fd, cfg) != MTLS_OK) {

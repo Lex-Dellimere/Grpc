@@ -1,4 +1,4 @@
-// A small bump allocator on malloc.
+// a small bump allocator on malloc.
 
 import "std/mem";
 

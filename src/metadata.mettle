@@ -1,4 +1,4 @@
-// Custom metadata.
+// custom metadata.
 
 import "std/mem";
 import "grpc/arena";
@@ -101,7 +101,11 @@ fn copy_in(a: GrpcArena*, s: string, lowercase: bool) -> string {
   if (s.length == 0) { return r; }
   var p: uint8* = (uint8*)grpc_arena_alloc(a, (int64)s.length);
   for i in 0..(int64)s.length {
-    if (lowercase) { p[i] = lower(s.chars[i]); } else { p[i] = s.chars[i]; }
+    if (lowercase) {
+      p[i] = lower(s.chars[i]);
+    } else {
+      p[i] = s.chars[i];
+    }
   }
   r.chars = p;
   r.length = s.length;
@@ -189,7 +193,11 @@ export fn grpc_md_set(md: GrpcMetadata*, key: string, value: string) -> int32 {
 
 export fn grpc_md_append(dst: GrpcMetadata*, src: GrpcMetadata*) {
   for i in 0..src->count {
-    push(dst, copy_in(dst->arena, src->items[i].key, false), copy_in(dst->arena, src->items[i].value, false));
+    push(
+      dst,
+      copy_in(dst->arena, src->items[i].key, false),
+      copy_in(dst->arena, src->items[i].value, false)
+    );
   }
 }
 
@@ -237,10 +245,13 @@ fn b64val(c: uint8) -> int32 {
 }
 
 export fn grpc_b64_decode(src: uint8*, n: int64, out: uint8*) -> int64 {
-  // Drop up to two '=' of padding; the length must then be a valid unpadded one.
+  // drop up to two '=' of padding. the length must then be a valid unpadded one.
   var len: int64 = n;
   var pad: int64 = 0;
-  while (len > 0 && src[len - 1] == 61 && pad < 2) { len = len - 1; pad = pad + 1; }
+  while (len > 0 && src[len - 1] == 61 && pad < 2) {
+    len = len - 1;
+    pad = pad + 1;
+  }
   if (pad > 0 && n % 4 != 0) { return -1; }
   if (len % 4 == 1) { return -1; }
   var o: int64 = 0;

@@ -1,4 +1,4 @@
-// The server: a method table, and connections that run calls on it.
+// the server: a method table, and connections that run calls on it.
 
 import "std/mem";
 import "grpc/arena";
@@ -193,7 +193,8 @@ fn send_headers_now(sc: GrpcServerConn*, c: GrpcCall*) {
   c->sent_headers = true;
   c->send_enc = GRPC_ENC_IDENTITY;
   c->compress = false;
-  if (sc->srv->opts.send_enc != GRPC_ENC_IDENTITY && grpc_accept_has(c->peer_accept, sc->srv->opts.send_enc)) {
+  if (sc->srv->opts.send_enc != GRPC_ENC_IDENTITY &&
+      grpc_accept_has(c->peer_accept, sc->srv->opts.send_enc)) {
     c->send_enc = sc->srv->opts.send_enc;
     c->compress = c->compress_pref != 0;
   }
@@ -262,7 +263,11 @@ export fn grpc_srv_send(c: GrpcCall*, msg: GrpcBytes) -> int32 {
 }
 
 export fn grpc_srv_compress(c: GrpcCall*, on: bool) {
-  if (on) { c->compress_pref = 1; } else { c->compress_pref = 0; }
+  if (on) {
+    c->compress_pref = 1;
+  } else {
+    c->compress_pref = 0;
+  }
   if (c->sent_headers) { c->compress = on && c->send_enc != GRPC_ENC_IDENTITY; }
 }
 
@@ -270,7 +275,7 @@ export fn grpc_srv_pending(c: GrpcCall*) -> int64 {
   return c->out.len - c->out_off;
 }
 
-// The call must not be used after this.
+// the call must not be used after this.
 export fn grpc_srv_finish(c: GrpcCall*, st: GrpcStatus) {
   if (c->ending) { return; }
   c->ending = true;
@@ -524,7 +529,7 @@ fn tick(sc: GrpcServerConn*) -> int64 {
     if (sc->ncalls == n) { i = i + 1; }
   }
   if (sc->closed) { return next; }
-  // Connection idle and age (gRFC A9).
+  // connection idle and age (gRFC A9).
   if (!sc->going_away) {
     if (o->max_conn_idle_ns > 0 && sc->ncalls == 0) {
       if (now - sc->idle_since >= o->max_conn_idle_ns) {
@@ -570,7 +575,7 @@ fn tick(sc: GrpcServerConn*) -> int64 {
   return next;
 }
 
-// Returns 1 if it handled one, 0 if not, -1 once the connection is closed.
+// returns 1 if it handled one, 0 if not, -1 once the connection is closed.
 export fn grpc_server_conn_step(sc: GrpcServerConn*, timeout_ns: int64) -> int32 {
   reap(sc);
   if (sc->closed) { return -1; }

@@ -49,7 +49,7 @@ export struct GrpcServiceConfig {
   token_ratio: float64;
 }
 
-// Reads a proto3 JSON Duration ("1s", "0.5s", "1.000000001s") into nanoseconds. A value too
+// reads a proto3 JSON Duration ("1s", "0.5s", "1.000000001s") into nanoseconds. a value too
 // big for int64 nanoseconds saturates.
 export fn grpc_duration_parse(s: string) -> int64 {
   var n: int64 = (int64)s.length;
@@ -92,7 +92,7 @@ export fn grpc_code_in(mask: uint32, code: int32) -> bool {
 export fn grpc_retry_backoff_ns(p: GrpcRetryPolicy*, retry_n: int32, rnd: float64) -> int64 {
   if (p->initial_backoff_ns <= 0 || p->max_backoff_ns <= 0 || rnd <= 0.0) { return 0; }
   var cap: float64 = (float64)p->max_backoff_ns;
-  // multiplier^(retry_n, 1) by squaring; a float overflow to infinity only ends up clamped
+  // multiplier^(retry_n, 1) by squaring. a float overflow to infinity only ends up clamped
   // by the cap.
   var factor: float64 = 1.0;
   var base: float64 = p->multiplier;
@@ -109,7 +109,7 @@ export fn grpc_retry_backoff_ns(p: GrpcRetryPolicy*, retry_n: int32, rnd: float6
   return (int64)r;
 }
 
-// The retry throttle of a channel (gRFC A6).
+// the retry throttle of a channel (gRFC A6).
 export struct GrpcRetryThrottle {
   tokens: float64;
   max_tokens: float64;
@@ -136,7 +136,7 @@ export fn grpc_throttle_allows(t: GrpcRetryThrottle*) -> bool {
   return t->tokens > t->max_tokens / 2.0;
 }
 
-// The delay a grpc-retry-pushback-ms value asks for, in nanoseconds.
+// the delay a grpc-retry-pushback-ms value asks for, in nanoseconds.
 export fn grpc_pushback_parse(v: string) -> int64 {
   var n: int64 = (int64)v.length;
   if (n == 0) { return -1; }
@@ -183,7 +183,8 @@ export fn grpc_svc_config_find(c: GrpcServiceConfig*, path: string) -> GrpcMetho
       var m: GrpcMethodConfig* = &c->methods[i];
       for j in 0..m->nnames {
         var nm: GrpcMethodName* = &m->names[j];
-        if (nm->method_name.length > 0 && sc_same(path, s_from, s_len, nm->service) && sc_same(path, m_from, m_len, nm->method_name)) {
+        if (nm->method_name.length > 0 && sc_same(path, s_from, s_len, nm->service) &&
+            sc_same(path, m_from, m_len, nm->method_name)) {
           return m;
         }
       }
@@ -192,7 +193,8 @@ export fn grpc_svc_config_find(c: GrpcServiceConfig*, path: string) -> GrpcMetho
       var m: GrpcMethodConfig* = &c->methods[i];
       for j in 0..m->nnames {
         var nm: GrpcMethodName* = &m->names[j];
-        if (nm->method_name.length == 0 && nm->service.length > 0 && sc_same(path, s_from, s_len, nm->service)) {
+        if (nm->method_name.length == 0 && nm->service.length > 0 &&
+            sc_same(path, s_from, s_len, nm->service)) {
           return m;
         }
       }
@@ -300,10 +302,12 @@ fn sc_retry(o: GrpcJson*, r: GrpcRetryPolicy*) -> string {
     return "retryPolicy: maxAttempts must be an integer greater than 1";
   }
   var present: bool = false;
-  if (!sc_duration(o, "initialBackoff", &r->initial_backoff_ns, &present) || !present || r->initial_backoff_ns <= 0) {
+  if (!sc_duration(o, "initialBackoff", &r->initial_backoff_ns, &present) || !present ||
+      r->initial_backoff_ns <= 0) {
     return "retryPolicy: initialBackoff must be a Duration greater than 0";
   }
-  if (!sc_duration(o, "maxBackoff", &r->max_backoff_ns, &present) || !present || r->max_backoff_ns <= 0) {
+  if (!sc_duration(o, "maxBackoff", &r->max_backoff_ns, &present) || !present ||
+      r->max_backoff_ns <= 0) {
     return "retryPolicy: maxBackoff must be a Duration greater than 0";
   }
   var mult: GrpcJson* = grpc_json_get(o, "backoffMultiplier");
@@ -346,7 +350,7 @@ fn sc_name_seen(ms: GrpcMethodConfig*, n: int64, service: string, meth: string) 
   return false;
 }
 
-// Its names must not repeat any name of the configs before it (ms[0..idx)).
+// its names must not repeat any name of the configs before it (ms[0..idx)).
 fn sc_method(a: GrpcArena*, o: GrpcJson*, ms: GrpcMethodConfig*, idx: int64) -> string {
   var m: GrpcMethodConfig* = &ms[idx];
   if (o->kind != GRPC_JSON_OBJECT) { return "must be an object"; }
@@ -374,7 +378,8 @@ fn sc_method(a: GrpcArena*, o: GrpcJson*, ms: GrpcMethodConfig*, idx: int64) -> 
       return "name appears more than once";
     }
     for k in 0..i {
-      if (m->names[k].service == m->names[i].service && m->names[k].method_name == m->names[i].method_name) {
+      if (m->names[k].service == m->names[i].service &&
+          m->names[k].method_name == m->names[i].method_name) {
         return "name appears more than once";
       }
     }
@@ -383,7 +388,11 @@ fn sc_method(a: GrpcArena*, o: GrpcJson*, ms: GrpcMethodConfig*, idx: int64) -> 
   var wfr: GrpcJson* = grpc_json_get(o, "waitForReady");
   if (wfr != 0) {
     if (wfr->kind != GRPC_JSON_BOOL) { return "waitForReady must be a bool"; }
-    if (wfr->b) { m->wait_for_ready = 1; } else { m->wait_for_ready = 0; }
+    if (wfr->b) {
+      m->wait_for_ready = 1;
+    } else {
+      m->wait_for_ready = 0;
+    }
   }
   var present: bool = false;
   if (!sc_duration(o, "timeout", &m->timeout_ns, &present)) {
@@ -479,7 +488,7 @@ fn sc_lb(a: GrpcArena*, o: GrpcJson*, out: GrpcServiceConfig*) -> string {
   return "";
 }
 
-// Returns "" on success, otherwise a message saying what is wrong.
+// returns "" on success, otherwise a message saying what is wrong.
 export fn grpc_svc_config_parse(a: GrpcArena*, json: string, out: GrpcServiceConfig*) -> string {
   var zero: GrpcServiceConfig;
   *out = zero;
@@ -502,7 +511,8 @@ export fn grpc_svc_config_parse(a: GrpcArena*, json: string, out: GrpcServiceCon
   if (mc != 0) {
     if (mc->kind != GRPC_JSON_ARRAY) { return "methodConfig must be an array"; }
     if (mc->count > 0) {
-      out->methods = (GrpcMethodConfig*)grpc_arena_alloc_zeroed(a, mc->count * sizeof(GrpcMethodConfig));
+      out->methods =
+          (GrpcMethodConfig*)grpc_arena_alloc_zeroed(a, mc->count * sizeof(GrpcMethodConfig));
       out->nmethods = mc->count;
     }
     for i in 0..mc->count {

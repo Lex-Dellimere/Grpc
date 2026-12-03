@@ -1,4 +1,4 @@
-// The HTTP/2 transport.
+// the HTTP/2 transport.
 
 import "std/mem";
 import "std/core";
@@ -121,7 +121,7 @@ fn convert(t: GrpcH2*, e: H2cEvent*, ev: GrpcTEvent*) -> bool {
       if (!e->by_peer && !e->unprocessed) { return false; }
       ev->kind = GRPC_TEV_RESET;
       ev->code = e->error_code;
-      // A stream past the peer's GOAWAY was never seen: retry it freely.
+      // a stream past the peer's GOAWAY was never seen: retry it freely.
       if (e->unprocessed) { ev->code = GRPC_H2_REFUSED_STREAM; }
     }
     case H2C_EV_GOAWAY: {
@@ -187,7 +187,7 @@ fn t_poll(u: rawptr, ev: GrpcTEvent*, timeout_ns: int64) -> int32 {
   return 0;
 }
 
-// Sets up a transport on a connected stream. cfg may be 0 for defaults.
+// sets up a transport on a connected stream. cfg may be 0 for defaults.
 export fn grpc_h2_init(t: GrpcH2*, ns: NetStream, is_server: bool, cfg: H2cConfig*) {
   var d: H2cConfig;
   h2c_config_default(&d);
@@ -224,7 +224,7 @@ export fn grpc_h2_dial(t: GrpcH2*, host: string, port: int32, timeout_ms: int64)
   return 0;
 }
 
-// Closes the connection if open and frees it.
+// closes the connection if open and frees it.
 export fn grpc_h2_free(t: GrpcH2*) {
   t_close((rawptr)t);
   if (t->c != 0) { h2c_free(t->c); }

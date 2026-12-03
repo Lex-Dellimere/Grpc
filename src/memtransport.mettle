@@ -1,4 +1,4 @@
-// An in-memory transport pair.
+// an in-memory transport pair.
 
 import "std/mem";
 import "grpc/arena";

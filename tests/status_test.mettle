@@ -1,4 +1,4 @@
-// Status codes, names and grpc-message percent-encoding.
+// status codes, names and grpc-message percent-encoding.
 
 import "grpc/status";
 import "tutil";

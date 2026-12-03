@@ -84,7 +84,12 @@ fn size_text(got: int64, want: int64) -> string {
   return "payload is {got} bytes, want {want}";
 }
 
-fn do_unary(ch: GrpcChannel*, req: GtSimpleRequest*, o: GrpcCallOptions*, got: int64*) -> GrpcStatus {
+fn do_unary(
+  ch: GrpcChannel*,
+  req: GtSimpleRequest*,
+  o: GrpcCallOptions*,
+  got: int64*
+) -> GrpcStatus {
   var resp: GtSimpleResponse;
   GtSimpleResponse_init(&resp);
   var buf: GrpcBytes;
@@ -195,7 +200,9 @@ fn t_server_streaming(ch: GrpcChannel*) -> string {
   var why: string = "";
   while (GtTestService_StreamingOutputCall_recv(c, &resp)) {
     var got: int64 = body_len(resp.payload);
-    if (n < 4 && got != want[n] && why.length == 0) { why = "response {n}: " + size_text(got, want[n]); }
+    if (n < 4 && got != want[n] && why.length == 0) {
+      why = "response {n}: " + size_text(got, want[n]);
+    }
     n = n + 1;
   }
   GtStreamingOutputCallResponse_free(&resp);
@@ -231,7 +238,9 @@ fn t_ping_pong(ch: GrpcChannel*) -> string {
     }
   }
   grpc_call_close_send(c);
-  if (why.length == 0 && GtTestService_FullDuplexCall_recv(c, &resp)) { why = "more than four responses"; }
+  if (why.length == 0 && GtTestService_FullDuplexCall_recv(c, &resp)) {
+    why = "more than four responses";
+  }
   GtStreamingOutputCallResponse_free(&resp);
   var st: Res = res_of(grpc_call_finish(c));
   grpc_call_free(c);
@@ -302,7 +311,7 @@ fn t_cancel_after_first_response(ch: GrpcChannel*) -> string {
   return "";
 }
 
-// The status must come back unchanged.
+// the status must come back unchanged.
 fn status_both(ch: GrpcChannel*, msg: string, with_duplex: bool) -> string {
   var o: GrpcCallOptions = call_opts();
   var req: GtSimpleRequest;
@@ -438,11 +447,13 @@ fn compressed_unary(ch: GrpcChannel*, compress: bool, expect: bool, got: int64*)
 
 fn t_client_compressed_unary(ch: GrpcChannel*) -> string {
   var got: int64 = 0;
-  // Probe: an uncompressed request that claims to be compressed must fail.
+  // probe: an uncompressed request that claims to be compressed must fail.
   var st: GrpcStatus;
   if (g_probe) {
     st = compressed_unary(ch, false, true, &got);
-    if (st.code != GRPC_INVALID_ARGUMENT) { return "probe: want INVALID_ARGUMENT, got " + st_text(st); }
+    if (st.code != GRPC_INVALID_ARGUMENT) {
+      return "probe: want INVALID_ARGUMENT, got " + st_text(st);
+    }
     grpc_status_free(&st);
   }
   st = compressed_unary(ch, true, true, &got);
@@ -454,7 +465,7 @@ fn t_client_compressed_unary(ch: GrpcChannel*) -> string {
   return "";
 }
 
-// The client cannot see the message flag of a response, so only the payload size is
+// the client cannot see the message flag of a response, so only the payload size is
 // checked.
 fn t_server_compressed_unary(ch: GrpcChannel*) -> string {
   for i in 0..2 {
@@ -471,7 +482,7 @@ fn t_server_compressed_unary(ch: GrpcChannel*) -> string {
   return "";
 }
 
-// With probe, the call sends only an uncompressed first message and must fail.
+// with probe, the call sends only an uncompressed first message and must fail.
 fn streaming_input_expect(ch: GrpcChannel*, probe: bool, total: int32*) -> Res {
   var o: GrpcCallOptions = call_opts();
   o.compress = !probe;
@@ -549,7 +560,9 @@ fn flag(argc: int32, argv: cstring*, name: string) -> string {
     var a: string = str_from_cstr(argv[i]);
     if (a == name && i + 1 < argc) { return str_from_cstr(argv[i + 1]); }
     var pre: string = name + "=";
-    if (str_starts_with(a, pre) != 0) { return str_slice(a, (int64)pre.length, (int64)a.length - (int64)pre.length); }
+    if (str_starts_with(a, pre) != 0) {
+      return str_slice(a, (int64)pre.length, (int64)a.length - (int64)pre.length);
+    }
   }
   return empty;
 }

@@ -197,11 +197,15 @@ fn file_descriptor_b64(set: CodecPbcSet*, fi: int32) -> string {
   for i in 0..f->imports.len { codec_list_push(&d.dependency, f->imports.data[i]); }
   for k in 0..set->messages.len {
     var m: CodecPbcMessage* = &set->messages.data[k];
-    if (m->file == fi && m->parent < 0) { codec_list_push(&d.message_type, build_message(set, (int32)k)); }
+    if (m->file == fi && m->parent < 0) {
+      codec_list_push(&d.message_type, build_message(set, (int32)k));
+    }
   }
   for k in 0..set->enums.len {
     var e: CodecPbcEnum* = &set->enums.data[k];
-    if (e->file == fi && e->full == top_name(f->package, e->name)) { codec_list_push(&d.enum_type, build_enum(e)); }
+    if (e->file == fi && e->full == top_name(f->package, e->name)) {
+      codec_list_push(&d.enum_type, build_enum(e));
+    }
   }
   for k in 0..set->services.len {
     var s: CodecPbcService* = &set->services.data[k];
@@ -220,8 +224,14 @@ fn file_descriptor_b64(set: CodecPbcSet*, fi: int32) -> string {
       mdp.input_type = dotted(set->messages.data[md->in_ref].full);
       mdp.has_output_type = true;
       mdp.output_type = dotted(set->messages.data[md->out_ref].full);
-      if (md->client_stream) { mdp.has_client_streaming = true; mdp.client_streaming = true; }
-      if (md->server_stream) { mdp.has_server_streaming = true; mdp.server_streaming = true; }
+      if (md->client_stream) {
+        mdp.has_client_streaming = true;
+        mdp.client_streaming = true;
+      }
+      if (md->server_stream) {
+        mdp.has_server_streaming = true;
+        mdp.server_streaming = true;
+      }
       codec_list_push(&sd.method_, mdp);
     }
     codec_list_push(&d.service, sd);
@@ -409,7 +419,10 @@ fn gen_method(set: CodecPbcSet*, s: CodecPbcService*, md: CodecPbcMethod*, o: Ou
     ln(o, "");
     ln(o, "// Calls {M}. resp's strings point into buf: free(buf->data) when done");
     ln(o, "// with resp. The status owns its strings (grpc_status_free).");
-    ln(o, "export fn {base}(ch: GrpcChannel*, req: {I}*, resp: {O}*, buf: GrpcBytes*, o: GrpcCallOptions*) -> GrpcStatus {{");
+    ln(
+      o,
+      "export fn {base}(ch: GrpcChannel*, req: {I}*, resp: {O}*, buf: GrpcBytes*, o: GrpcCallOptions*) -> GrpcStatus {{"
+    );
     ln(o, "  var w: CodecRev;");
     ln(o, "  var bytes: string = {I}_serialize(req, &w);");
     ln(o, "  var st: GrpcStatus = grpc_unary(ch, {base}_PATH, grpc_bytes(bytes), buf, o);");
@@ -423,7 +436,10 @@ fn gen_method(set: CodecPbcSet*, s: CodecPbcService*, md: CodecPbcMethod*, o: Ou
     if (k == 1) {
       ln(o, "");
       ln(o, "// Starts {M}: sends req and waits for responses ({base}_recv).");
-      ln(o, "export fn {base}_start(ch: GrpcChannel*, req: {I}*, o: GrpcCallOptions*) -> GrpcCall* {{");
+      ln(
+        o,
+        "export fn {base}_start(ch: GrpcChannel*, req: {I}*, o: GrpcCallOptions*) -> GrpcCall* {{"
+      );
       ln(o, "  var c: GrpcCall* = grpc_call_start(ch, {base}_PATH, 1, o);");
       ln(o, "  {base}_put(c, req);");
       ln(o, "  grpc_call_close_send(c);");
@@ -456,7 +472,10 @@ fn gen_method(set: CodecPbcSet*, s: CodecPbcService*, md: CodecPbcMethod*, o: Ou
       ln(o, "    }");
       ln(o, "  }");
       ln(o, "  var st: GrpcStatus = grpc_call_finish(c);");
-      ln(o, "  if (st.code == GRPC_OK && n != 1) {{ st = grpc_status(GRPC_INTERNAL, \"expected one response\"); }");
+      ln(
+        o,
+        "  if (st.code == GRPC_OK && n != 1) {{ st = grpc_status(GRPC_INTERNAL, \"expected one response\"); }"
+      );
       ln(o, "  return st;");
       ln(o, "}");
     } else {

@@ -1,4 +1,4 @@
-// Rich errors.
+// rich errors.
 
 import "std/mem";
 import "codec/core/list";
@@ -35,7 +35,12 @@ export fn grpc_any_is(a: GrpcPbAny*, type_name: string) -> bool {
   return true;
 }
 
-export fn grpc_status_rich(code: int32, message: string, details: GrpcPbAny*, n: int64) -> GrpcStatus {
+export fn grpc_status_rich(
+  code: int32,
+  message: string,
+  details: GrpcPbAny*,
+  n: int64
+) -> GrpcStatus {
   var pb: GrpcPbStatus;
   GrpcPbStatus_init(&pb);
   pb.code = code;
@@ -52,7 +57,7 @@ export fn grpc_status_rich(code: int32, message: string, details: GrpcPbAny*, n:
   return st;
 }
 
-// False if there are none, they do not decode, or their code disagrees with the call's
+// false if there are none, they do not decode, or their code disagrees with the call's
 // status (the spec says to ignore them then).
 export fn grpc_status_details(st: GrpcStatus*, out: GrpcPbStatus*) -> bool {
   if (st->details.length == 0) { return false; }

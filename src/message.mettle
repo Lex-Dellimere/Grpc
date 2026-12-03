@@ -1,4 +1,4 @@
-// Message framing and compression.
+// message framing and compression.
 
 import "std/mem";
 import "press/core/status";
@@ -52,7 +52,11 @@ export fn grpc_accept_has(value: string, enc: int32) -> bool {
 }
 
 fn put_prefix(p: uint8*, n: int64, compressed: bool) {
-  if (compressed) { p[0] = 1; } else { p[0] = 0; }
+  if (compressed) {
+    p[0] = 1;
+  } else {
+    p[0] = 0;
+  }
   p[1] = (uint8)((n >> 24) & 255);
   p[2] = (uint8)((n >> 16) & 255);
   p[3] = (uint8)((n >> 8) & 255);
@@ -178,7 +182,9 @@ export fn grpc_deframer_next(d: GrpcDeframer*, m: GrpcMsg*) -> int32 {
   } else {
     rc = press_zlib_decompress(body, len, &d->plain);
   }
-  if (rc == PRESS_E_LIMIT) { return fail(d, GRPC_RESOURCE_EXHAUSTED, "decompressed message larger than max"); }
+  if (rc == PRESS_E_LIMIT) {
+    return fail(d, GRPC_RESOURCE_EXHAUSTED, "decompressed message larger than max");
+  }
   if (rc != PRESS_OK) { return fail(d, GRPC_INTERNAL, "cannot decompress message"); }
   m->data = d->plain.data;
   m->len = d->plain.len;

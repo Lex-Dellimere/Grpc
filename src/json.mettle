@@ -1,4 +1,4 @@
-// A small JSON parser (RFC 8259) that builds a tree in an arena.
+// a small JSON parser (RFC 8259) that builds a tree in an arena.
 
 import "std/mem";
 import "grpc/arena";
@@ -124,13 +124,17 @@ fn jp_string(p: JsonParser*, out: string*) -> bool {
       p->pos = i;
       return jp_fail(p, "control character in string");
     }
-    if (c == 92) { i = i + 2; } else { i = i + 1; }
+    if (c == 92) {
+      i = i + 2;
+    } else {
+      i = i + 1;
+    }
   }
   if (end < 0) {
     p->pos = p->n;
     return jp_fail(p, "unterminated string");
   }
-  // The result is never longer than the source text.
+  // the result is never longer than the source text.
   var buf: uint8* = (uint8*)grpc_arena_alloc(p->a, end - start + 1);
   var o: int64 = 0;
   i = start;
@@ -159,7 +163,7 @@ fn jp_string(p: JsonParser*, out: string*) -> bool {
         }
         i = i + 6;
         if (cp >= 0xD800 && cp <= 0xDBFF) {
-          // A high surrogate must be followed by \u and a low one.
+          // a high surrogate must be followed by \u and a low one.
           if (i + 6 > end || p->s.chars[i] != 92 || p->s.chars[i + 1] != 117) {
             p->pos = i - 6;
             return jp_fail(p, "lone surrogate");
@@ -193,7 +197,7 @@ const POW10: float64[23] = [
   1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22
 ];
 
-// Parses a number per the RFC grammar.
+// parses a number per the RFC grammar.
 fn jp_number(p: JsonParser*, out: GrpcJson*) -> bool {
   var start: int64 = p->pos;
   var neg: bool = false;
@@ -325,7 +329,11 @@ fn jp_array(p: JsonParser*, out: GrpcJson*, depth: int32) -> bool {
     while (true) {
       if (n == cap) {
         buf = jp_grow_items(p->a, buf, n, cap);
-        if (cap == 0) { cap = 4; } else { cap = cap * 2; }
+        if (cap == 0) {
+          cap = 4;
+        } else {
+          cap = cap * 2;
+        }
       }
       if (!jp_value(p, &buf[n], depth + 1)) { return false; }
       n = n + 1;
@@ -368,7 +376,11 @@ fn jp_object(p: JsonParser*, out: GrpcJson*, depth: int32) -> bool {
       if (n == cap) {
         items = jp_grow_items(p->a, items, n, cap);
         keys = jp_grow_keys(p->a, keys, n, cap);
-        if (cap == 0) { cap = 4; } else { cap = cap * 2; }
+        if (cap == 0) {
+          cap = 4;
+        } else {
+          cap = cap * 2;
+        }
       }
       if (!jp_string(p, &keys[n])) { return false; }
       jp_skip_ws(p);
@@ -439,7 +451,7 @@ fn jp_error(p: JsonParser*) -> string {
   return r;
 }
 
-// Returns "" and sets *out on success; otherwise returns the error and sets *out to 0.
+// returns "" and sets *out on success. on failure returns the error and sets *out to 0.
 export fn grpc_json_parse(a: GrpcArena*, text: string, out: GrpcJson**) -> string {
   *out = (GrpcJson*)0;
   var p: JsonParser;

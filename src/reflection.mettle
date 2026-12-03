@@ -1,4 +1,4 @@
-// The server reflection service, grpc.reflection.v1.ServerReflection.
+// the server reflection service, grpc.reflection.v1.ServerReflection.
 
 import "std/mem";
 import "codec/core/list";
@@ -45,7 +45,9 @@ fn add_message_symbols(f: ReflFile*, scope: string, m: GrpcPbDescriptorProto*) {
   var full: string = join(scope, m->name);
   codec_list_push(&f->symbols, full);
   for i in 0..m->nested_type.len { add_message_symbols(f, full, &m->nested_type.data[i]); }
-  for i in 0..m->enum_type.len { codec_list_push(&f->symbols, join(full, m->enum_type.data[i].name)); }
+  for i in 0..m->enum_type.len {
+    codec_list_push(&f->symbols, join(full, m->enum_type.data[i].name));
+  }
 }
 
 fn find_file(r: GrpcReflection*, name: string) -> int64 {
@@ -82,13 +84,17 @@ export fn grpc_reflection_add_file(r: GrpcReflection*, b64: string) -> bool {
   f.bytes = bytes;
   for i in 0..d.dependency.len { codec_list_push(&f.deps, copy(d.dependency.data[i])); }
   for i in 0..d.message_type.len { add_message_symbols(&f, d.package, &d.message_type.data[i]); }
-  for i in 0..d.enum_type.len { codec_list_push(&f.symbols, join(d.package, d.enum_type.data[i].name)); }
+  for i in 0..d.enum_type.len {
+    codec_list_push(&f.symbols, join(d.package, d.enum_type.data[i].name));
+  }
   for i in 0..d.service.len {
     var s: GrpcPbServiceDescriptorProto* = &d.service.data[i];
     var sfull: string = join(d.package, s->name);
     codec_list_push(&f.symbols, sfull);
     codec_list_push(&r->services, copy(sfull));
-    for k in 0..s->method_.len { codec_list_push(&f.symbols, sfull + "." + s->method_.data[k].name); }
+    for k in 0..s->method_.len {
+      codec_list_push(&f.symbols, sfull + "." + s->method_.data[k].name);
+    }
   }
   codec_list_push(&r->files, f);
   GrpcPbFileDescriptorProto_free(&d);
@@ -198,7 +204,7 @@ export fn grpc_reflection_init(r: GrpcReflection*) {
   grpc_reflection_add(r, &GrpcPbServerReflection_file_descriptors);
 }
 
-// Adds the service to a server (both the v1 and v1alpha paths). r must outlive the server.
+// adds the service to a server (both the v1 and v1alpha paths). r must outlive the server.
 export fn grpc_reflection_register(r: GrpcReflection*, s: GrpcServer*) {
   GrpcPbServerReflection_register(s, &r->handlers);
   var d: GrpcMethodDesc* = grpc_server_find(s, GrpcPbServerReflection_ServerReflectionInfo_PATH);

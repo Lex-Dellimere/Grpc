@@ -1,4 +1,4 @@
-// The client: a channel over one transport, and calls on it.
+// the client: a channel over one transport, and calls on it.
 
 import "std/mem";
 import "grpc/arena";
@@ -86,7 +86,7 @@ export fn grpc_channel_init(ch: GrpcChannel*, t: GrpcTransport, opts: GrpcChanne
   }
 }
 
-// Cancels every open call and closes the transport.
+// cancels every open call and closes the transport.
 export fn grpc_channel_close(ch: GrpcChannel*) {
   while (ch->ncalls > 0) {
     var c: GrpcCall* = ch->calls[0];
@@ -159,7 +159,8 @@ fn flush_attempt(ch: GrpcChannel*, c: GrpcCall*, a: GrpcAttempt*) {
   while (a->wpos < total) {
     var off: int64 = a->wpos - c->log_base;
     var n: int64 = total - a->wpos;
-    var took: int64 = ch->t.send_data(ch->t.user, a->stream, c->sendlog.data + off, n, c->half_closed);
+    var took: int64 =
+        ch->t.send_data(ch->t.user, a->stream, c->sendlog.data + off, n, c->half_closed);
     if (took < 0) {
       a->live = false;
       return;
@@ -170,7 +171,9 @@ fn flush_attempt(ch: GrpcChannel*, c: GrpcCall*, a: GrpcAttempt*) {
     if (took < n) { return; }
   }
   if (c->half_closed && !a->end_sent) {
-    if (ch->t.send_data(ch->t.user, a->stream, c->sendlog.data, 0, true) >= 0) { a->end_sent = true; }
+    if (ch->t.send_data(ch->t.user, a->stream, c->sendlog.data, 0, true) >= 0) {
+      a->end_sent = true;
+    }
   }
 }
 
@@ -212,7 +215,7 @@ fn live_attempts(c: GrpcCall*) -> int32 {
   return n;
 }
 
-// Returns 1 started, 0 must wait (no slot, or reconnecting), -1 the call was finished.
+// returns 1 started, 0 must wait (no slot, or reconnecting), -1 the call was finished.
 fn start_attempt(ch: GrpcChannel*, c: GrpcCall*, counted: bool) -> int32 {
   if (c->nattempts >= GRPC_MAX_ATTEMPTS) {
     finish_call(ch, c, GRPC_UNAVAILABLE, "too many attempts", "");
@@ -242,7 +245,10 @@ fn start_attempt(ch: GrpcChannel*, c: GrpcCall*, counted: bool) -> int32 {
     var nb: uint8[12];
     var k: int64 = 0;
     var v: int32 = c->counted;
-    if (v >= 10) { nb[0] = (uint8)(48 + v / 10); k = 1; }
+    if (v >= 10) {
+      nb[0] = (uint8)(48 + v / 10);
+      k = 1;
+    }
     nb[k] = (uint8)(48 + v % 10);
     var vs: string;
     vs.chars = &nb[0];
@@ -365,7 +371,10 @@ fn attempt_failed(ch: GrpcChannel*, c: GrpcCall*, idx: int32) {
     if (grpc_code_in(h->non_fatal, a->code)) {
       if (ch->has_throttle) { grpc_throttle_failure(&ch->throttle); }
       var throttled: bool = ch->has_throttle && !grpc_throttle_allows(&ch->throttle);
-      if (a->pushback_ns == -1 || throttled) { c->next_at = 0; can_more = false; }
+      if (a->pushback_ns == -1 || throttled) {
+        c->next_at = 0;
+        can_more = false;
+      }
       if (can_more) {
         if (a->pushback_ns >= 0) {
           c->next_at = now + a->pushback_ns;
@@ -420,7 +429,10 @@ fn on_headers(ch: GrpcChannel*, c: GrpcCall*, idx: int32, ev: GrpcTEvent*) {
     if (info.http_status != 200) {
       a->code = grpc_code_from_http(info.http_status);
       a->message = "unexpected HTTP status";
-      if (info.has_status) { a->code = info.code; a->message = info.message; }
+      if (info.has_status) {
+        a->code = info.code;
+        a->message = info.message;
+      }
       if (!ev->end_stream && ch->connected) { ch->t.reset(ch->t.user, ev->stream, GRPC_H2_CANCEL); }
       attempt_failed(ch, c, idx);
       return;
@@ -433,7 +445,7 @@ fn on_headers(ch: GrpcChannel*, c: GrpcCall*, idx: int32, ev: GrpcTEvent*) {
       return;
     }
     if (ev->end_stream) {
-      // Trailers-only: does not commit (gRFC A6).
+      // trailers-only: does not commit (gRFC A6).
       read_status(c, a, &info, md);
       attempt_failed(ch, c, idx);
       return;
@@ -562,7 +574,10 @@ fn handle_event(ch: GrpcChannel*, ev: GrpcTEvent*) {
       if (c3 != 0) {
         var a: GrpcAttempt* = &c3->attempts[idx];
         a->code = GRPC_INTERNAL;
-        if (ev->code == GRPC_H2_REFUSED_STREAM) { a->code = GRPC_UNAVAILABLE; a->refused = !a->got_headers; }
+        if (ev->code == GRPC_H2_REFUSED_STREAM) {
+          a->code = GRPC_UNAVAILABLE;
+          a->refused = !a->got_headers;
+        }
         if (ev->code == GRPC_H2_CANCEL) { a->code = GRPC_CANCELLED; }
         if (ev->code == GRPC_H2_ENHANCE_YOUR_CALM) { a->code = GRPC_RESOURCE_EXHAUSTED; }
         if (ev->code == GRPC_H2_INADEQUATE_SECURITY) { a->code = GRPC_PERMISSION_DENIED; }
@@ -577,7 +592,7 @@ fn handle_event(ch: GrpcChannel*, ev: GrpcTEvent*) {
         // gRFC A8: the server wants fewer pings.
         ch->opts.keepalive_time_ns = ch->opts.keepalive_time_ns * 2;
       }
-      // Streams above last_stream were never processed: retry them.
+      // streams above last_stream were never processed: retry them.
       var i: int64 = 0;
       while (i < ch->ncalls) {
         var c4: GrpcCall* = ch->calls[i];
@@ -628,7 +643,8 @@ fn tick(ch: GrpcChannel*) -> int64 {
       if (c->counted < max_attempts(c) || c->nattempts == 0) {
         start_attempt(ch, c, true);
       }
-      if (!c->done && c->next_at == 0 && live_attempts(c) == 0 && !c->wait_slot && c->nattempts > 0) {
+      if (!c->done && c->next_at == 0 && live_attempts(c) == 0 && !c->wait_slot &&
+          c->nattempts > 0) {
         var a: GrpcAttempt* = &c->attempts[c->nattempts - 1];
         finish_call(ch, c, a->code, a->message, a->details);
       }
@@ -639,7 +655,7 @@ fn tick(ch: GrpcChannel*) -> int64 {
     }
     if (ch->ncalls == n) { i = i + 1; }
   }
-  // Keepalive (gRFC A8).
+  // keepalive (gRFC A8).
   var kt: int64 = ch->opts.keepalive_time_ns;
   if (kt > 0 && ch->connected && (ch->ncalls > 0 || ch->opts.keepalive_without_calls)) {
     if (ch->ping_out) {
@@ -696,9 +712,14 @@ export fn grpc_call_options() -> GrpcCallOptions {
   return o;
 }
 
-// Always returns a call; if it could not start, it is already done and grpc_call_finish
+// always returns a call. if it could not start, it is already done and grpc_call_finish
 // says why.
-export fn grpc_call_start(ch: GrpcChannel*, path: string, kind: int32, o: GrpcCallOptions*) -> GrpcCall* {
+export fn grpc_call_start(
+  ch: GrpcChannel*,
+  path: string,
+  kind: int32,
+  o: GrpcCallOptions*
+) -> GrpcCall* {
   var c: GrpcCall* = grpc_call_alloc(false);
   c->owner = (rawptr)ch;
   c->kind = kind;
@@ -717,9 +738,15 @@ export fn grpc_call_start(ch: GrpcChannel*, path: string, kind: int32, o: GrpcCa
   if (o->timeout_ns > 0) { deadline = grpc_deadline_after(o->timeout_ns); }
   if (o->deadline != 0) { deadline = grpc_deadline_min(deadline, o->deadline); }
   if (c->mc != 0) {
-    if (c->mc->timeout_ns > 0) { deadline = grpc_deadline_min(deadline, grpc_deadline_after(c->mc->timeout_ns)); }
-    if (c->mc->max_request_bytes > 0 && c->mc->max_request_bytes < c->max_send) { c->max_send = c->mc->max_request_bytes; }
-    if (c->mc->max_response_bytes > 0 && c->mc->max_response_bytes < c->max_recv) { c->max_recv = c->mc->max_response_bytes; }
+    if (c->mc->timeout_ns > 0) {
+      deadline = grpc_deadline_min(deadline, grpc_deadline_after(c->mc->timeout_ns));
+    }
+    if (c->mc->max_request_bytes > 0 && c->mc->max_request_bytes < c->max_send) {
+      c->max_send = c->mc->max_request_bytes;
+    }
+    if (c->mc->max_response_bytes > 0 && c->mc->max_response_bytes < c->max_recv) {
+      c->max_recv = c->mc->max_response_bytes;
+    }
   }
   if (o->parent != 0) {
     grpc_ctx_child(&c->ctx, o->parent, deadline);
@@ -727,8 +754,13 @@ export fn grpc_call_start(ch: GrpcChannel*, path: string, kind: int32, o: GrpcCa
     c->ctx.deadline = deadline;
   }
   if (o->wait_for_ready >= 0) {
-    var mc: GrpcMethodConfig* = (GrpcMethodConfig*)grpc_arena_alloc_zeroed(c->arena, sizeof(GrpcMethodConfig));
-    if (c->mc != 0) { *mc = *c->mc; } else { mc->wait_for_ready = -1; }
+    var mc: GrpcMethodConfig* =
+        (GrpcMethodConfig*)grpc_arena_alloc_zeroed(c->arena, sizeof(GrpcMethodConfig));
+    if (c->mc != 0) {
+      *mc = *c->mc;
+    } else {
+      mc->wait_for_ready = -1;
+    }
     mc->wait_for_ready = o->wait_for_ready;
     c->mc = mc;
   }
@@ -752,7 +784,7 @@ export fn grpc_call_begin(c: GrpcCall*) -> bool {
     tick(ch);
     return false;
   }
-  // If it cannot open a stream yet, it waits (next_at) and the pump starts it later;
+  // if it cannot open a stream yet, it waits (next_at) and the pump starts it later.
   // messages sent meanwhile wait in the send log.
   start_attempt(ch, c, true);
   return !c->done;
@@ -781,7 +813,9 @@ export fn grpc_call_send(c: GrpcCall*, msg: GrpcBytes) -> int32 {
   if (c->committed < 0 && c->sendlog.len > ch->opts.retry_buffer) {
     var best: int32 = -1;
     for i in 0..c->nattempts {
-      if (c->attempts[i].live && (best < 0 || c->attempts[i].wpos > c->attempts[best].wpos)) { best = (int32)i; }
+      if (c->attempts[i].live && (best < 0 || c->attempts[i].wpos > c->attempts[best].wpos)) {
+        best = (int32)i;
+      }
     }
     if (best >= 0) { commit(ch, c, best); }
   }
@@ -840,7 +874,13 @@ export fn grpc_call_free(c: GrpcCall*) {
   grpc_call_release(c);
 }
 
-export fn grpc_unary(ch: GrpcChannel*, path: string, req: GrpcBytes, out: GrpcBytes*, o: GrpcCallOptions*) -> GrpcStatus {
+export fn grpc_unary(
+  ch: GrpcChannel*,
+  path: string,
+  req: GrpcBytes,
+  out: GrpcBytes*,
+  o: GrpcCallOptions*
+) -> GrpcStatus {
   var c: GrpcCall* = grpc_call_start(ch, path, GRPC_UNARY, o);
   out->data = (uint8*)0;
   out->len = 0;
@@ -863,7 +903,11 @@ export fn grpc_unary(ch: GrpcChannel*, path: string, req: GrpcBytes, out: GrpcBy
   res.details = st.details + "";
   if (res.code == GRPC_OK && got != 1) {
     res.code = GRPC_INTERNAL;
-    if (got == 0) { res.message = "no response message"; } else { res.message = "too many response messages"; }
+    if (got == 0) {
+      res.message = "no response message";
+    } else {
+      res.message = "too many response messages";
+    }
   }
   if (res.code != GRPC_OK && out->data != 0) {
     free(out->data);

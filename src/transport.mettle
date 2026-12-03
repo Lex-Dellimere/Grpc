@@ -1,4 +1,4 @@
-// The transport a call runs on: one HTTP/2 connection, seen as streams.
+// the transport a call runs on: one HTTP/2 connection, seen as streams.
 
 import "std/hpack";
 

@@ -1,4 +1,4 @@
-// Over real sockets: a server thread and a client on loopback, through std/h2conn.
+// over real sockets: a server thread and a client on loopback, through std/h2conn.
 
 import "grpc/grpc";
 import "tutil";
@@ -106,7 +106,14 @@ fn main() -> int32 {
   st = grpc_unary(&ch, "/t.E/Unary", bb, &out, &o);
   t_eq("big", st.code, GRPC_OK);
   var same: bool = out.len == n;
-  if (same) { for i in 0..n { if (out.data[i] != big[i]) { same = false; break; } } }
+  if (same) {
+    for i in 0..n {
+      if (out.data[i] != big[i]) {
+        same = false;
+        break;
+      }
+    }
+  }
   t_ok("big same", same);
   if (out.data != 0) { free(out.data); }
 
@@ -138,7 +145,7 @@ fn main() -> int32 {
   t_eq("bidi ok", grpc_call_finish(c).code, GRPC_OK);
   grpc_call_free(c);
 
-  // Deadline on a call the server never answers.
+  // deadline on a call the server never answers.
   var dl: GrpcCallOptions = grpc_call_options();
   dl.timeout_ns = 100000000;
   st = grpc_unary(&ch, "/t.E/Unary", grpc_bytes("hang"), &out, &dl);

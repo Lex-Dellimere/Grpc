@@ -1,4 +1,4 @@
-// Loopback benchmark, the same workloads as grpc-go's benchmain with one call at a time.
+// loopback benchmark, the same workloads as grpc-go's benchmain with one call at a time.
 
 import "std/io";
 import "std/mem";
@@ -54,7 +54,9 @@ fn report(name: string, lat: int64*, n: int64, total_ns: int64) {
   var p99: int64 = lat[n * 99 / 100] / 1000;
   var avg: int64 = sum / n / 1000;
   var qps: int64 = n * 1000000000 / total_ns;
-  println("{name}: {n} calls, p50 {p50} us, p90 {p90} us, p99 {p99} us, avg {avg} us, {qps} calls/s");
+  println(
+    "{name}: {n} calls, p50 {p50} us, p90 {p90} us, p99 {p99} us, avg {avg} us, {qps} calls/s"
+  );
 }
 
 fn main() -> int32 {
@@ -73,7 +75,10 @@ fn main() -> int32 {
   var any: NetAddr = net_addr_loopback(NET_IPV4, 0);
   match (tcp_listen(&any, 4)) {
     case Ok(fd): { g_listen = fd; }
-    case Err(e): { println("cannot listen"); return 1; }
+    case Err(e): {
+      println("cannot listen");
+      return 1;
+    }
   }
   var sa: NetAddr;
   sock_local_addr(g_listen, &sa);
@@ -112,7 +117,10 @@ fn main() -> int32 {
     grpc_call_recv(c, &m);
     var st: GrpcStatus = grpc_call_finish(c);
     grpc_call_free(c);
-    if (st.code != GRPC_OK) { println("unary failed: {st.code}"); return 1; }
+    if (st.code != GRPC_OK) {
+      println("unary failed: {st.code}");
+      return 1;
+    }
     lat[n] = grpc_now_ns() - t0;
     n = n + 1;
   }
@@ -129,7 +137,10 @@ fn main() -> int32 {
     var t1: int64 = grpc_now_ns();
     grpc_call_send(s, msg);
     var m2: GrpcBytes;
-    if (!grpc_call_recv(s, &m2)) { println("stream ended"); return 1; }
+    if (!grpc_call_recv(s, &m2)) {
+      println("stream ended");
+      return 1;
+    }
     lat[n] = grpc_now_ns() - t1;
     n = n + 1;
   }

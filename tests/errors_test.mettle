@@ -1,4 +1,4 @@
-// Rich error details: pack, carry, unpack.
+// rich error details: pack, carry, unpack.
 
 import "grpc/errors";
 import "grpc/status";

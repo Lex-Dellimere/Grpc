@@ -54,7 +54,9 @@ fn echo_md(c: GrpcCall*) {
 
 fn check_expect(c: GrpcCall*, expect: GtBoolValue*) -> GrpcStatus {
   if (expect != 0 && expect->value != c->recv_compressed) {
-    if (expect->value) { return grpc_status(GRPC_INVALID_ARGUMENT, "expected a compressed request"); }
+    if (expect->value) {
+      return grpc_status(GRPC_INVALID_ARGUMENT, "expected a compressed request");
+    }
     return grpc_status(GRPC_INVALID_ARGUMENT, "expected an uncompressed request");
   }
   return grpc_status(GRPC_OK, "");
@@ -112,20 +114,33 @@ fn empty_call(u: rawptr, c: GrpcCall*, req: GtEmpty*, resp: GtEmpty*) -> GrpcSta
   return grpc_status(GRPC_OK, "");
 }
 
-fn unary_call(u: rawptr, c: GrpcCall*, req: GtSimpleRequest*, resp: GtSimpleResponse*) -> GrpcStatus {
+fn unary_call(
+  u: rawptr,
+  c: GrpcCall*,
+  req: GtSimpleRequest*,
+  resp: GtSimpleResponse*
+) -> GrpcStatus {
   echo_md(c);
   var bad: GrpcStatus = check_expect(c, req->expect_compressed);
   if (bad.code != GRPC_OK) { return bad; }
   var want: GrpcStatus = wanted_status(req->response_status);
   if (want.code != GRPC_OK) { return want; }
-  if (req->response_type != 0) { return grpc_status(GRPC_INVALID_ARGUMENT, "unsupported response type"); }
-  if (!size_ok(req->response_size)) { return grpc_status(GRPC_INVALID_ARGUMENT, "bad response size"); }
+  if (req->response_type != 0) {
+    return grpc_status(GRPC_INVALID_ARGUMENT, "unsupported response type");
+  }
+  if (!size_ok(req->response_size)) {
+    return grpc_status(GRPC_INVALID_ARGUMENT, "bad response size");
+  }
   grpc_srv_compress(c, req->response_compressed != 0 && req->response_compressed->value);
   resp->payload = payload_of(req->response_size);
   return grpc_status(GRPC_OK, "");
 }
 
-fn streaming_output_call(u: rawptr, c: GrpcCall*, req: GtStreamingOutputCallRequest*) -> GrpcStatus {
+fn streaming_output_call(
+  u: rawptr,
+  c: GrpcCall*,
+  req: GtStreamingOutputCallRequest*
+) -> GrpcStatus {
   echo_md(c);
   var want: GrpcStatus = wanted_status(req->response_status);
   if (want.code != GRPC_OK) { return want; }
@@ -151,7 +166,11 @@ fn streaming_input_call(u: rawptr, c: GrpcCall*, req: GtStreamingInputCallReques
   if (req->payload != 0) { s->total = s->total + (int64)req->payload->body.length; }
 }
 
-fn streaming_input_done(u: rawptr, c: GrpcCall*, resp: GtStreamingInputCallResponse*) -> GrpcStatus {
+fn streaming_input_done(
+  u: rawptr,
+  c: GrpcCall*,
+  resp: GtStreamingInputCallResponse*
+) -> GrpcStatus {
   var s: CallState* = state_of(c);
   var st: GrpcStatus = grpc_status(GRPC_OK, "");
   if (s->bad_code != 0) {
@@ -206,7 +225,9 @@ fn half_duplex_done(u: rawptr, c: GrpcCall*) -> GrpcStatus {
   echo_md(c);
   var st: GrpcStatus = grpc_status(GRPC_OK, "");
   for i in 0..s->params.len {
-    if (!size_ok(s->params.data[i].size)) { st = grpc_status(GRPC_INVALID_ARGUMENT, "bad response size"); }
+    if (!size_ok(s->params.data[i].size)) {
+      st = grpc_status(GRPC_INVALID_ARGUMENT, "bad response size");
+    }
   }
   if (st.code == GRPC_OK) { send_params(c, &s->params); }
   state_free(c);
@@ -263,8 +284,8 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   var port: int32 = -1;
   for i in 1..argc {
     var a: string = arg_str(argv[i]);
-    if (a.length > 7 && a.chars[0] == 45 && a.chars[1] == 45 && a.chars[2] == 112 && a.chars[3] == 111 &&
-        a.chars[4] == 114 && a.chars[5] == 116 && a.chars[6] == 61) {
+    if (a.length > 7 && a.chars[0] == 45 && a.chars[1] == 45 && a.chars[2] == 112 &&
+        a.chars[3] == 111 && a.chars[4] == 114 && a.chars[5] == 116 && a.chars[6] == 61) {
       var v: string;
       v.chars = a.chars + 7;
       v.length = a.length - 7;

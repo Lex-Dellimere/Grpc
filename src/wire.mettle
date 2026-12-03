@@ -1,4 +1,4 @@
-// The HTTP/2 headers of a gRPC call (doc/PROTOCOL-HTTP2.md).
+// the HTTP/2 headers of a gRPC call (doc/PROTOCOL-HTTP2.md).
 
 import "grpc/arena";
 import "std/hpack";
@@ -87,7 +87,12 @@ export struct GrpcRequestInfo {
   message: string;
 }
 
-export fn grpc_request_parse(hs: HpackHeader*, n: int64, md: GrpcMetadata*, info: GrpcRequestInfo*) {
+export fn grpc_request_parse(
+  hs: HpackHeader*,
+  n: int64,
+  md: GrpcMetadata*,
+  info: GrpcRequestInfo*
+) {
   var hmethod: string;
   var ctype: string;
   var have_ct: bool = false;
@@ -98,14 +103,27 @@ export fn grpc_request_parse(hs: HpackHeader*, n: int64, md: GrpcMetadata*, info
   for i in 0..n {
     var name: string = hs[i].name;
     var v: string = hs[i].value;
-    if (name == ":method") { hmethod = v; continue; }
-    if (name == ":path") { info->path = v; continue; }
-    if (name == ":authority") { info->authority = v; continue; }
+    if (name == ":method") {
+      hmethod = v;
+      continue;
+    }
+    if (name == ":path") {
+      info->path = v;
+      continue;
+    }
+    if (name == ":authority") {
+      info->authority = v;
+      continue;
+    }
     if (name == "host") {
       if (info->authority.length == 0) { info->authority = v; }
       continue;
     }
-    if (name == "content-type") { ctype = v; have_ct = true; continue; }
+    if (name == "content-type") {
+      ctype = v;
+      have_ct = true;
+      continue;
+    }
     if (name == "grpc-timeout") {
       var ns: int64 = grpc_timeout_decode(v);
       if (ns < 0) {
@@ -121,7 +139,10 @@ export fn grpc_request_parse(hs: HpackHeader*, n: int64, md: GrpcMetadata*, info
       info->recv_enc = grpc_encoding_parse(v);
       continue;
     }
-    if (name == "grpc-accept-encoding") { info->accept = v; continue; }
+    if (name == "grpc-accept-encoding") {
+      info->accept = v;
+      continue;
+    }
     if (name == "grpc-previous-rpc-attempts") {
       var pa: int32 = 0;
       for k in 0..(int64)v.length {
@@ -155,7 +176,7 @@ export fn grpc_request_parse(hs: HpackHeader*, n: int64, md: GrpcMetadata*, info
   }
 }
 
-// Server response headers (sent before the first message).
+// server response headers (sent before the first message).
 export fn grpc_response_headers(send_enc: int32, md: GrpcMetadata*, out: GrpcHeaderList*) {
   grpc_hl_add(out, ":status", "200");
   grpc_hl_add(out, "content-type", GRPC_CONTENT_TYPE);
@@ -166,12 +187,17 @@ export fn grpc_response_headers(send_enc: int32, md: GrpcMetadata*, out: GrpcHea
   grpc_md_to_headers(md, out);
 }
 
-export fn grpc_trailers(st: GrpcStatus*, md: GrpcMetadata*, trailers_only: bool, out: GrpcHeaderList*) {
+export fn grpc_trailers(
+  st: GrpcStatus*,
+  md: GrpcMetadata*,
+  trailers_only: bool,
+  out: GrpcHeaderList*
+) {
   if (trailers_only) {
     grpc_hl_add(out, ":status", "200");
     grpc_hl_add(out, "content-type", GRPC_CONTENT_TYPE);
     // doc/compression.md: an UNIMPLEMENTED for an unknown encoding must say which ones the
-    // server takes; harmless on every other status.
+    // server takes. other statuses can carry it too without harm.
     grpc_hl_add(out, "grpc-accept-encoding", GRPC_ACCEPT_ENCODING);
   }
   var code: int32 = st->code;
@@ -219,7 +245,13 @@ export struct GrpcResponseInfo {
   details: string;
 }
 
-export fn grpc_response_parse(a: GrpcArena*, hs: HpackHeader*, n: int64, md: GrpcMetadata*, info: GrpcResponseInfo*) {
+export fn grpc_response_parse(
+  a: GrpcArena*,
+  hs: HpackHeader*,
+  n: int64,
+  md: GrpcMetadata*,
+  info: GrpcResponseInfo*
+) {
   for i in 0..n {
     var name: string = hs[i].name;
     var v: string = hs[i].value;
@@ -232,15 +264,27 @@ export fn grpc_response_parse(a: GrpcArena*, hs: HpackHeader*, n: int64, md: Grp
       info->http_status = s;
       continue;
     }
-    if (name == "content-type") { info->is_grpc = grpc_content_type_ok(v); continue; }
-    if (name == "grpc-encoding") { info->recv_enc = grpc_encoding_parse(v); continue; }
-    if (name == "grpc-accept-encoding") { info->accept = v; continue; }
+    if (name == "content-type") {
+      info->is_grpc = grpc_content_type_ok(v);
+      continue;
+    }
+    if (name == "grpc-encoding") {
+      info->recv_enc = grpc_encoding_parse(v);
+      continue;
+    }
+    if (name == "grpc-accept-encoding") {
+      info->accept = v;
+      continue;
+    }
     if (name == "grpc-status") {
       info->has_status = true;
       info->code = grpc_code_from_wire(v);
       continue;
     }
-    if (name == "grpc-message") { info->message = grpc_message_decode_in(a, v); continue; }
+    if (name == "grpc-message") {
+      info->message = grpc_message_decode_in(a, v);
+      continue;
+    }
     if (name == "grpc-status-details-bin") {
       var p: uint8* = (uint8*)grpc_arena_alloc(a, (int64)v.length + 3);
       var got: int64 = grpc_b64_decode(v.chars, (int64)v.length, p);

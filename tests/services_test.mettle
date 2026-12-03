@@ -1,4 +1,4 @@
-// The health and reflection services.
+// the health and reflection services.
 
 import "grpc/grpc";
 import "grpc/gen/grpc/health/v1/health_pb";
@@ -104,7 +104,10 @@ fn main() -> int32 {
     rq.list_services = "*";
     rq.message_request_case = GrpcPbServerReflectionRequest_FIELD_list_services;
     GrpcPbServerReflection_ServerReflectionInfo_write(rc, &rq);
-    t_ok("list services {pass}", GrpcPbServerReflection_ServerReflectionInfo_recv(rc, &rs) && rs.list_services_response != 0);
+    t_ok(
+      "list services {pass}",
+      GrpcPbServerReflection_ServerReflectionInfo_recv(rc, &rs) && rs.list_services_response != 0
+    );
     if (rs.list_services_response != 0) {
       var ls: CodecList<GrpcPbServiceResponse>* = &rs.list_services_response->service;
       t_ok("has echo {pass}", has(ls, "test.echo.Echo"));
@@ -115,7 +118,10 @@ fn main() -> int32 {
     rq.file_containing_symbol = "test.echo.EchoRequest.Mode";
     rq.message_request_case = GrpcPbServerReflectionRequest_FIELD_file_containing_symbol;
     GrpcPbServerReflection_ServerReflectionInfo_write(rc, &rq);
-    t_ok("symbol {pass}", GrpcPbServerReflection_ServerReflectionInfo_recv(rc, &rs) && rs.file_descriptor_response != 0);
+    t_ok(
+      "symbol {pass}",
+      GrpcPbServerReflection_ServerReflectionInfo_recv(rc, &rs) && rs.file_descriptor_response != 0
+    );
     if (rs.file_descriptor_response != 0) {
       t_eq("symbol files {pass}", rs.file_descriptor_response->file_descriptor_proto.len, 2);
     }
@@ -123,17 +129,29 @@ fn main() -> int32 {
     rq.file_containing_symbol = "test.echo.Echo.Chat";
     rq.message_request_case = GrpcPbServerReflectionRequest_FIELD_file_containing_symbol;
     GrpcPbServerReflection_ServerReflectionInfo_write(rc, &rq);
-    t_ok("method symbol {pass}", GrpcPbServerReflection_ServerReflectionInfo_recv(rc, &rs) && rs.file_descriptor_response != 0);
+    t_ok(
+      "method symbol {pass}",
+      GrpcPbServerReflection_ServerReflectionInfo_recv(rc, &rs) && rs.file_descriptor_response != 0
+    );
     GrpcPbServerReflectionRequest_init(&rq);
     rq.file_by_filename = "nope.proto";
     rq.message_request_case = GrpcPbServerReflectionRequest_FIELD_file_by_filename;
     GrpcPbServerReflection_ServerReflectionInfo_write(rc, &rq);
-    t_ok("missing file {pass}", GrpcPbServerReflection_ServerReflectionInfo_recv(rc, &rs) && rs.error_response != 0 && rs.error_response->error_code == GRPC_NOT_FOUND);
+    t_ok(
+      "missing file {pass}",
+      GrpcPbServerReflection_ServerReflectionInfo_recv(rc, &rs) &&
+      rs.error_response != 0 && rs.error_response->error_code == GRPC_NOT_FOUND
+    );
     GrpcPbServerReflectionRequest_init(&rq);
     rq.file_by_filename = "google/protobuf/duration.proto";
     rq.message_request_case = GrpcPbServerReflectionRequest_FIELD_file_by_filename;
     GrpcPbServerReflection_ServerReflectionInfo_write(rc, &rq);
-    t_ok("by name {pass}", GrpcPbServerReflection_ServerReflectionInfo_recv(rc, &rs) && rs.file_descriptor_response != 0 && rs.file_descriptor_response->file_descriptor_proto.len == 1);
+    t_ok(
+      "by name {pass}",
+      GrpcPbServerReflection_ServerReflectionInfo_recv(rc, &rs) &&
+      rs.file_descriptor_response != 0 &&
+      rs.file_descriptor_response->file_descriptor_proto.len == 1
+    );
     grpc_call_close_send(rc);
     t_eq("reflection ends ok {pass}", grpc_call_finish(rc).code, GRPC_OK);
     GrpcPbServerReflectionResponse_free(&rs);

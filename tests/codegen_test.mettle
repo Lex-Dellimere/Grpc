@@ -1,4 +1,4 @@
-// The generated stubs in tests/gen.
+// the generated stubs in tests/gen.
 
 import "grpc/grpc";
 import "gen/echo_grpc";

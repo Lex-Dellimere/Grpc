@@ -1,4 +1,4 @@
-// Client and server end to end over the in-memory transport.
+// client and server end to end over the in-memory transport.
 
 import "grpc/grpc";
 import "tutil";
@@ -123,7 +123,9 @@ fn client_close(u: rawptr, c: GrpcCall*, st: GrpcStatus*) {
 
 fn server_auth(u: rawptr, c: GrpcCall*, st: GrpcStatus*) -> bool {
   var v: string;
-  if (grpc_md_get(grpc_call_headers_md(c), "authorization", &v) && v == "Bearer secret") { return true; }
+  if (grpc_md_get(grpc_call_headers_md(c), "authorization", &v) && v == "Bearer secret") {
+    return true;
+  }
   st->code = GRPC_UNAUTHENTICATED;
   st->message = "no token";
   return false;
@@ -133,7 +135,13 @@ fn idle_server(u: rawptr) {
   grpc_server_conn_poll((GrpcServerConn*)u);
 }
 
-fn add(s: GrpcServer*, path: string, kind: int32, on_msg: fn(rawptr, GrpcCall*, GrpcBytes*) -> void, on_close: fn(rawptr, GrpcCall*) -> void) {
+fn add(
+  s: GrpcServer*,
+  path: string,
+  kind: int32,
+  on_msg: fn(rawptr, GrpcCall*, GrpcBytes*) -> void,
+  on_close: fn(rawptr, GrpcCall*) -> void
+) {
   var d: GrpcMethodDesc;
   d.path = path;
   d.kind = kind;
@@ -227,7 +235,14 @@ fn main() -> int32 {
   t_eq("big ok", st.code, GRPC_OK);
   t_eq("big len", out.len, 150000);
   var same: bool = out.len == 150000;
-  if (same) { for i in 0..150000 { if (out.data[i] != bigs[i]) { same = false; break; } } }
+  if (same) {
+    for i in 0..150000 {
+      if (out.data[i] != bigs[i]) {
+        same = false;
+        break;
+      }
+    }
+  }
   t_ok("big same", same);
   if (out.data != 0) { free(out.data); }
 
@@ -266,7 +281,7 @@ fn main() -> int32 {
   t_eq("hedge loser cancelled", g_cancels, 1);
   if (out.data != 0) { free(out.data); }
 
-  // Deadline: the server never answers.
+  // deadline: the server never answers.
   var dl: GrpcCallOptions = grpc_call_options();
   dl.timeout_ns = 30000000;
   g_cancels = 0;

@@ -1,4 +1,4 @@
-// Status codes and the status a call ends with.
+// status codes and the status a call ends with.
 
 import "std/mem";
 import "std/strbuf";
@@ -72,7 +72,10 @@ export fn grpc_code_parse(name: string) -> int32 {
     if (n.length == name.length) {
       var same: bool = true;
       for k in 0..(int64)n.length {
-        if (upper(name.chars[k]) != n.chars[k]) { same = false; break; }
+        if (upper(name.chars[k]) != n.chars[k]) {
+          same = false;
+          break;
+        }
       }
       if (same) { return (int32)i; }
     }
@@ -119,7 +122,11 @@ export fn grpc_message_encoded_len(s: string) -> int64 {
   var n: int64 = 0;
   for i in 0..(int64)s.length {
     var c: uint8 = s.chars[i];
-    if (c < 32 || c > 126 || c == 37) { n = n + 3; } else { n = n + 1; }
+    if (c < 32 || c > 126 || c == 37) {
+      n = n + 3;
+    } else {
+      n = n + 1;
+    }
   }
   return n;
 }

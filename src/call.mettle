@@ -1,4 +1,4 @@
-// A call, shared by the client and server sides, and interceptors.
+// a call, shared by the client and server sides, and interceptors.
 
 import "std/mem";
 import "grpc/arena";
@@ -34,8 +34,8 @@ export const GRPC_SERVER_STREAMING = 1;
 export const GRPC_CLIENT_STREAMING = 2;
 export const GRPC_BIDI_STREAMING = 3;
 
-// Any may be 0. on_start, on_send and on_recv return false to fail the call with the status
-// they fill in. on_start and on_send run in list order; on_headers.
+// any may be 0. on_start, on_send and on_recv return false to fail the call with the status
+// they fill in. on_start and on_send run in list order, the rest in reverse.
 export struct GrpcInterceptor {
   user: rawptr;
   on_start: fn(rawptr, GrpcCall*, GrpcStatus*) -> bool;

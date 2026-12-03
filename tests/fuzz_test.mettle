@@ -1,4 +1,4 @@
-// Fuzzing: random header blocks into the header parsers.
+// fuzzing: random header blocks into the header parsers.
 
 import "grpc/grpc";
 import "tutil";
@@ -173,7 +173,7 @@ fn main() -> int32 {
   }
   t_ok("server survived", g_server_msgs >= 0);
 
-  // Client calls answered by a broken server; each must end by its deadline.
+  // client calls answered by a broken server must each end by their deadline.
   for round in 0..150 {
     var pipe2: GrpcMemPipe;
     grpc_mem_pipe_init(&pipe2);

@@ -45,7 +45,9 @@ fn one_call(port: int32, with_cert: bool) -> int32 {
   var cfg: MtlsConfig;
   mtls_config_init(&cfg);
   cfg.roots = &roots;
-  if (with_cert) { mtls_config_load_cert_files(&cfg, "tests/data/tls/client.pem", "tests/data/tls/client.key"); }
+  if (with_cert) {
+    mtls_config_load_cert_files(&cfg, "tests/data/tls/client.pem", "tests/data/tls/client.key");
+  }
   var s: MtlsStream;
   var t: GrpcH2;
   var rc: int32 = grpc_tls_dial(&t, &s, "127.0.0.1", port, &cfg, 3000);
@@ -87,7 +89,11 @@ fn main() -> int32 {
   mtls_roots_init(&roots);
   t_eq("ca", mtls_roots_add_file(&roots, "tests/data/tls/ca.pem") >= 0, true);
   mtls_config_init(&g_cfg);
-  t_eq("server cert", mtls_config_load_cert_files(&g_cfg, "tests/data/tls/server.pem", "tests/data/tls/server.key"), MTLS_OK);
+  t_eq(
+    "server cert",
+    mtls_config_load_cert_files(&g_cfg, "tests/data/tls/server.pem", "tests/data/tls/server.key"),
+    MTLS_OK
+  );
 
   var any: NetAddr = net_addr_loopback(NET_IPV4, 0);
   match (tcp_listen(&any, 4)) {
