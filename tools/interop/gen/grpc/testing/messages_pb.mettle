@@ -3333,7 +3333,7 @@ export fn GtLoadBalancerAccumulatedStatsResponse_read(
         while (j < last) {
           if (
             m->num_rpcs_started_by_method.data[j].key ==
-                m->num_rpcs_started_by_method.data[last].key
+            m->num_rpcs_started_by_method.data[last].key
           ) {
             GtLoadBalancerAccumulatedStatsResponse_NumRpcsStartedByMethodEntry_free(
               &m->num_rpcs_started_by_method.data[j]
@@ -3369,7 +3369,7 @@ export fn GtLoadBalancerAccumulatedStatsResponse_read(
         while (j < last) {
           if (
             m->num_rpcs_succeeded_by_method.data[j].key ==
-                m->num_rpcs_succeeded_by_method.data[last].key
+            m->num_rpcs_succeeded_by_method.data[last].key
           ) {
             GtLoadBalancerAccumulatedStatsResponse_NumRpcsSucceededByMethodEntry_free(
               &m->num_rpcs_succeeded_by_method.data[j]
